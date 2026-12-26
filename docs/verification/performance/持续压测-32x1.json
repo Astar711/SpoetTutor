@@ -1,0 +1,99 @@
+{
+  "timestamp": "2026-12-26T04:55:48.878Z",
+  "target": "127.0.0.1:18084 isolated",
+  "setupLimits": 0,
+  "node": "v24.16.0",
+  "profile": {
+    "seconds": 60,
+    "thinkMs": 350,
+    "stages": [
+      32
+    ]
+  },
+  "stages": [
+    {
+      "workers": 32,
+      "elapsed": 61.45,
+      "rps": 81.56,
+      "requests": 5012,
+      "errors": 0,
+      "rateLimited": 0,
+      "p50": 27.8,
+      "p95": 65.9,
+      "p99": 96,
+      "max": 135.8,
+      "endpoints": {
+        "dashboard": {
+          "requests": 1253,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 43.3,
+          "p95": 82.8,
+          "p99": 112.7,
+          "max": 135.8
+        },
+        "catalog": {
+          "requests": 1253,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 6.1,
+          "p95": 13.6,
+          "p99": 24.9,
+          "max": 53.8
+        },
+        "commands/order": {
+          "requests": 1253,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 26.3,
+          "p95": 54.2,
+          "p99": 68.1,
+          "max": 79.5
+        },
+        "commands/pay": {
+          "requests": 421,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 37.7,
+          "p95": 86.4,
+          "p99": 102.1,
+          "max": 126.4
+        },
+        "commands/cancel": {
+          "requests": 832,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 30.1,
+          "p95": 71.9,
+          "p99": 89.9,
+          "max": 112.3
+        }
+      },
+      "pool": {
+        "probes": 31,
+        "size": 12,
+        "activePeak": 12,
+        "pendingPeak": 5
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "requests": 5012,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 27.8,
+          "p95": 65.9,
+          "p99": 96,
+          "max": 135.8
+        }
+      ],
+      "observedAt": "2026-12-26T04:56:51.156Z"
+    }
+  ],
+  "invariants": {
+    "checked": 1253,
+    "issued": 421,
+    "violations": 0
+  },
+  "passed": true
+}

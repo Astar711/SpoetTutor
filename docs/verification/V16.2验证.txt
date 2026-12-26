@@ -1,0 +1,85 @@
+2026-12-26 SportTutor V16.2 local configuration, V16.1 application
+Original archive SHA-256  866586F9106ACDF7690EE83C95E99CDDB134922433E6F4C5D762389E591F034F
+Runtime JAR SHA-256  3BFE5111DE4EC37C612372786DAFE171E6C87CA67CE4905D2DD903DE6C79C694
+Windows, Docker Desktop WSL2, 1 NVMe, 16 virtual CPUs, 128 MiB InnoDB buffer pool, 100 MiB redo.
+Paired runs 120 families, 900 s, 350 ms, 12 DB connections. No other project tests during measurement.
+[before] 12/26/2026 06:24:15 driver 27a08e7f269aab89e0d88bde5cdc1239d076b27b9e7ec7e4826e928fff49f868
+MySQL sync_binlog, flush at commit, group delay, no delay count, redo bytes, capacity, max, flush method, buffer bytes, writer threads
+1 1 0 0 104857600 10000 20000 O_DIRECT 134217728 1
+{"elapsed":901.49,"requests":280992,"errors":0,"rateLimited":0,"rps":311.7,"p95":74.7,"p99":194.5,"max":804.9}
+{"meanPending":2.8023,"peakPending":47,"p95Pending":15,"meanAcquireMs":4.1525,"meanHoldMs":11.0759,"timeouts":0,"commitAvgMs":3.0462}
+{"device":"8:48","windows":888,"hostSamples":3564,"volumeSamples":3563,"pagesWritten":985144.0,"hostWrittenMiB":40398.7213,"dirtyEnd":1511.0,"checkpointMaxMB":7.8714,"bufferWaits":0.0,"throttleUs":0.0}
+PASS orders and pass counts 70248 23447 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 70248	23447	46801	23447	23447	30481100.00
+[after] 12/26/2026 06:43:52 driver 27a08e7f269aab89e0d88bde5cdc1239d076b27b9e7ec7e4826e928fff49f868
+MySQL sync_binlog, flush at commit, group delay, no delay count, redo bytes, capacity, max, flush method, buffer bytes, writer threads
+1 1 0 0 104857600 200 400 O_DIRECT 134217728 1
+{"elapsed":901.52,"requests":282700,"errors":0,"rateLimited":0,"rps":313.58,"p95":65.1,"p99":136.3,"max":527.8}
+{"meanPending":2.1572,"peakPending":49,"p95Pending":12,"meanAcquireMs":3.2068,"meanHoldMs":10.7638,"timeouts":0,"commitAvgMs":3.61}
+{"device":"8:48","windows":888,"hostSamples":3562,"volumeSamples":3561,"pagesWritten":64837.0,"hostWrittenMiB":11687.1342,"dirtyEnd":3834.0,"checkpointMaxMB":27.0863,"bufferWaits":0.0,"throttleUs":0.0}
+PASS orders and pass counts 70675 23622 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 70675	23622	47053	23622	23622	30708600.00
+
+[Build and regression]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.185 s -- in com.sporttutor.ops.ControlTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.046 s -- in com.sporttutor.trade.PricingTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+web build
+DONE  Build complete.
+student build
+DONE  Build complete.
+coach build
+DONE  Build complete.
+client regression
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 66.7946
+api regression
+ℹ tests 36
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 90074.6101
+  ok  1 tests\browser.spec.cjs:19:1 › 学员手机选课、试算、下单、支付、查看卡和退出 (1.6s)
+  ok  2 tests\browser.spec.cjs:45:1 › 管理后台全部菜单，添加校区和搜索 (2.7s)
+  ok  3 tests\browser.spec.cjs:63:1 › 教练移动端权限和成长页面 (757ms)
+  ok  4 tests\browser.spec.cjs:74:1 › 财务对账与登录失败分支 (688ms)
+  ok  5 tests\browser.spec.cjs:84:1 › 连续改填账号密码后立即提交，财务身份用最后一组值 (449ms)
+  ok  6 tests\browser.spec.cjs:108:1 › 学生提交训练与后台点评，跨角色核对结果 (2.2s)
+  ok  7 tests\browser.spec.cjs:165:1 › 费用更正保留原记录，刷新后冲销不可重复 (1.1s)
+  ok  8 tests\browser.spec.cjs:182:1 › 学员粘贴预检，重复行不提交 (1.3s)
+  ok  9 tests\browser.spec.cjs:200:1 › 新建只读模板、委派财务登录和菜单裁剪 (1.8s)
+  ok 10 tests\browser.spec.cjs:239:1 › 家庭共享缺省为摘要，后台材料显式查阅 (1.6s)
+  ok 11 tests\browser.spec.cjs:258:1 › 家庭注销前检查、重新登录和撤回 (2.4s)
+  ok 12 tests\browser.spec.cjs:285:1 › 主管理员确认注销，需要显式输入确认语，结果可追溯 (6.1s)
+  12 passed (24.6s)
+PASS H5 rebuilt assets byte-identical to 5 embedded files
+PASS QA capacity, max and durability 200	400	1	1
+PASS offline paired viewer, six time series, both runs, table, peak selectors, slider, mobile width
+PASS 240 queued events drained, newest 50 private + public notices match reference, no foreign items
+PASS missing inbox restored and replay deduplicated, 240 source events matched exactly once
+PASS Prometheus authenticated scrape of six business metrics and validation of six rules
+PASS two JVMs shared MySQL + Redis: 32 children in one family, one slot, 1 booked, 31 conflicts, 12 payment retries, 1 cash row; burst wall time 142.2 ms
+PASS only one matching notice in recipient inbox
+PASS broker down: command committed with durable failure and retry
+PASS broker restored: notice arrived
+PASS manual replay: one inbox row
+PASS Redis unavailable: protected request rejected with 503
+PASS Redis recovered: login and read authorized
+PASS deletion ledger for 10 closed accounts, no forbidden data after isolated restore
+PASS recovered QA schema, orders, passes, accounts, entries, net cash and image counts in 8.1s.
+PASS protected field and version markers, contact / caution / photo / private venue counts 9 / 9 / 16 / 24.
+PASS application rejected mismatched privacy key
+PASS non-root read-only container, no local payment simulation, health and authenticated dashboard
+PASS dev capacity, max and durability 200	400	1	1
+PASS 8080 parent login, navigation, logout
+PASS 8080 coach login, navigation, logout
+PASS 8080 admin login, navigation, logout
+PASS 8080 finance login, navigation, logout

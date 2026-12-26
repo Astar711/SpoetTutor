@@ -1,0 +1,23 @@
+wait/io/file/innodb/innodb_log_file	998542	276395	105.7	365282	270361	105.7
+wait/io/file/sql/binlog	190639	164015	107	89609	161390	107
+wait/io/file/innodb/innodb_data_file	798835	35244	104.2	43228	31364	104.2
+wait/io/file/innodb/innodb_dblwr_file	6406	9279	100	6	0	0
+wait/io/file/innodb/innodb_temp_file	60	24	2.2	40	22	2.2
+wait/io/file/sql/casetest	15	1	0.9	15	1	0.9
+wait/io/file/sql/binlog_index	23	1	0.7	18	1	0.7
+wait/io/file/sql/ERRMSG	5	0	0.2	2	0	0
+wait/io/file/mysys/charset	3	0	0	2	0	0
+wait/io/file/sql/pid	3	0	0	2	0	0
+wait/io/file/mysys/cnf	5	0	0	2	0	0
+wait/io/file/sql/misc	5	0	0	5	0	0
+idle	8023089	18955979	18446744073.7
+wait/io/table/sql/handler	1770764621	591698	195
+wait/io/file/innodb/innodb_log_file	998542	276395	105.7
+wait/io/file/sql/binlog	190639	164015	107
+wait/synch/mutex/sql/MYSQL_BIN_LOG::LOCK_log	93128	40102	104.6
+wait/io/file/innodb/innodb_data_file	798835	35244	104.2
+wait/synch/mutex/sql/MYSQL_BIN_LOG::LOCK_sync	89599	33933	103.9
+wait/io/file/innodb/innodb_dblwr_file	6406	9279	100
+wait/lock/table/sql/handler	6056026	2286	1
+wait/synch/mutex/innodb/log_writer_mutex	527873	663	91.6
+1	1	134217728	104857600

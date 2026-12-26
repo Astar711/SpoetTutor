@@ -1,0 +1,25 @@
+# Supply a private HTTPS URL and an independent token through read-only secret files.
+route:
+  receiver: operations
+  group_by: [alertname, instance, metric]
+  group_wait: 15s
+  group_interval: 1m
+  repeat_interval: 4h
+  routes:
+    - receiver: operations
+      matchers: ['severity="critical"']
+      group_wait: 5s
+      repeat_interval: 30m
+inhibit_rules:
+  - source_matchers: ['alertname="SportTutorDown"']
+    target_matchers: ['severity="warning"']
+    equal: [instance]
+receivers:
+  - name: operations
+    webhook_configs:
+      - url_file: /run/alerts/url
+        send_resolved: true
+        http_config:
+          follow_redirects: false
+          authorization:
+            credentials_file: /run/alerts/token

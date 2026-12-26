@@ -1,0 +1,33 @@
+groups:
+  - name: sporttutor
+    rules:
+      - alert: SportTutorDown
+        expr: up{job="sporttutor"} == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations: {summary: '应用或指标端点不可达，检查实例与采集凭据'}
+      - alert: SportTutorStale
+        expr: time() - sport_last_sample_seconds{job="sporttutor"} > 60
+        for: 30s
+        labels: {severity: critical}
+        annotations: {summary: '业务采样停滞，检查调度器与数据库'}
+      - alert: SportTutorBusiness
+        expr: sport_signal_value{job="sporttutor"} >= sport_signal_threshold{job="sporttutor"}
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: '业务阈值触发，进入平台监控核对指标 {{ $labels.metric }}'}
+      - alert: SportTutorSlow
+        expr: histogram_quantile(0.95, sum by (le,instance) (rate(http_server_requests_seconds_bucket{job="sporttutor",uri=~"/api/.*"}[5m]))) > 1
+        for: 3m
+        labels: {severity: warning}
+        annotations: {summary: '接口 P95 持续超过 1 秒'}
+      - alert: SportTutorPool
+        expr: hikaricp_connections_pending{job="sporttutor"} > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations: {summary: '持续等待数据库连接'}
+      - alert: SportTutorErrors
+        expr: sum by (instance) (rate(http_server_requests_seconds_count{job="sporttutor",status=~"5.."}[5m])) / sum by (instance) (rate(http_server_requests_seconds_count{job="sporttutor"}[5m])) > 0.02
+        for: 2m
+        labels: {severity: critical}
+        annotations: {summary: '服务端错误率持续超过 2%'}

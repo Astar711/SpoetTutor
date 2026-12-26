@@ -1,0 +1,23 @@
+wait/io/file/innodb/innodb_log_file	945850	309688	395.1	343525	300952	395.1
+wait/io/file/sql/binlog	179225	182699	441.7	83967	179758	441.7
+wait/io/file/innodb/innodb_data_file	754117	63486	286	41254	59216	286
+wait/io/file/innodb/innodb_dblwr_file	6072	21885	131.5	6	0	0
+wait/io/file/innodb/innodb_temp_file	60	21	1.7	40	18	1.7
+wait/io/file/sql/casetest	15	1	1.1	15	1	1.1
+wait/io/file/sql/binlog_index	23	1	0.7	18	1	0.7
+wait/io/file/sql/ERRMSG	5	0	0.2	2	0	0
+wait/io/file/sql/pid	3	0	0	2	0	0
+wait/io/file/sql/misc	5	0	0	5	0	0
+wait/io/file/mysys/charset	3	0	0	2	0	0
+wait/io/file/mysys/cnf	5	0	0	2	0	0
+idle	7684500	18984469	18446744073.6
+wait/io/file/innodb/innodb_log_file	945870	309694	395.1
+wait/io/table/sql/handler	44218465	300655	624.4
+wait/io/file/sql/binlog	179229	182702	441.7
+wait/io/file/innodb/innodb_data_file	754117	63486	286
+wait/io/file/innodb/innodb_dblwr_file	6072	21885	131.5
+wait/lock/table/sql/handler	5818359	2161	3.4
+wait/io/file/innodb/innodb_temp_file	60	21	1.7
+wait/io/file/sql/casetest	15	1	1.1
+wait/io/file/sql/binlog_index	23	1	0.7
+1	1	134217728	104857600

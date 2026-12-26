@@ -1,0 +1,143 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SportTutor · 体育家教体验馆</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#163932;font:14px/1.65 "Microsoft YaHei",sans-serif}button,input,select,textarea{font:inherit;color:inherit;border:1px solid #dfe6e3;border-radius:10px;background:white;padding:9px 14px;max-width:100%}button{cursor:pointer;font-weight:600;transition:.15s}button:hover{filter:brightness(.95);transform:translateY(-1px);border-color:#199e76}button:disabled{opacity:.55;cursor:default}.primary{background:#08664f;color:white;border:0}.lime{background:#d4fc6d;color:#173c32;border:0}.red{color:#b64431}header,.row,.between,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.between,header{justify-content:space-between}header{background:white;padding:15px 4%;border-bottom:1px solid #e6ece8}.brand{font:bold italic 23px Arial;letter-spacing:-1px}.brand b{background:#133e35;color:#d4fc6d;padding:6px 10px;display:inline-block;border-radius:10px;font-style:normal;margin-right:8px}.role{background:#edf2ef;padding:4px;border-radius:13px;display:flex}.role button{background:none;border:0;padding:7px 21px;color:#677a74}.role .on{background:white;box-shadow:0 2px 5px #173d321a;color:#08664f}main{display:grid;grid-template-columns:185px minmax(0,1fr);max-width:1430px;padding:27px 4%;margin:auto;gap:32px}aside button{display:block;text-align:left;width:100%;border:0;background:none;padding:12px 15px;color:#57736a;margin:4px 0}aside button span{font-size:17px;display:inline-block;width:30px}aside .on{background:#dcefe7;color:#076447}small,p,.sub{color:#6b8079}small{font-size:12px}p{margin:7px 0 13px}h1,h2,h3{margin:0;line-height:1.4}h1{font-size:26px}h2{font-size:19px}h3{font-size:16px}.top{margin-bottom:20px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:16px;margin-bottom:20px}.card,.item{background:white;border:1px solid #e3eae6;padding:19px;border-radius:17px;overflow-wrap:anywhere}.item{margin-bottom:11px}.card{display:flex;flex-direction:column}.actions{margin-top:auto;padding-top:12px}.actions:empty{display:none}.hero{background:#10483c;position:relative;color:white;border-radius:21px;overflow:hidden;padding:30px;margin-bottom:23px}.hero h1{font-size:clamp(24px,2.3vw,36px);margin:10px 0}.hero p{color:#cee1d9}.hero svg{position:absolute;right:0;bottom:0;height:100%;width:48%}.hero div{position:relative}.tag{display:inline-block;padding:3px 10px;border-radius:7px;font-size:12px;background:#e7f4ee;color:#147252;font-weight:bold}.hero .tag{background:#ffffff1c;color:#d4fc6d}.art{position:relative;overflow:hidden;height:118px;border-radius:16px 16px 0 0;margin:-19px -19px 16px;padding:16px;background:#e4ecff}.art svg{height:160px;position:absolute;right:-12px;bottom:-33px;transform:rotate(-16deg)}.art b{background:#ffffffe0;padding:5px 10px;border-radius:7px;font-size:12px;position:relative}.price{font-size:21px;font-weight:700;margin-right:auto}section{margin:25px 0 14px}.note{padding:13px 16px;background:#e6f0eb;border-radius:12px;margin-bottom:17px}dialog{border:0;border-radius:20px;width:480px;max-width:94%;padding:24px;color:inherit;max-height:90vh}dialog::backdrop{background:#082e27a1}label{display:block;margin:12px 0}label input,label select,label textarea{width:100%;margin-top:4px}dialog .primary{width:100%;margin-top:12px}#toast{position:fixed;bottom:5%;left:50%;transform:translateX(-50%);background:#143c33;color:white;border-radius:14px;padding:13px 20px;pointer-events:none;z-index:20}#toast:empty{display:none}hr{border:0;border-top:1px solid #dce5e0;margin:18px 0}strong{color:#087255}.filter{display:flex;gap:7px;overflow:auto;padding-bottom:12px}.filter button{white-space:nowrap;padding:6px 15px;border-radius:22px}.stat{font:bold 28px Arial;margin-top:10px}.avatar{background:#d5f580;padding:8px 12px;border-radius:50%}aside .note{font-size:13px;margin-top:22px}.muted{font-weight:400;color:#637971}button.tiny{padding:6px 11px;font-size:13px}
+@media(max-width:850px){main{display:block;padding-top:8px}aside nav{display:flex;overflow:auto;gap:3px;margin-bottom:10px}aside button{white-space:nowrap;width:auto;padding:8px}aside button span,aside .note,aside>small,header small{display:none}.role{order:3;width:100%}.role button{flex:1;padding:8px 5px}.hero{padding:20px}.hero svg{opacity:.32}.brand{font-size:19px}h1{font-size:21px}.hero p{max-width:80%}header{gap:6px}.card,.item{padding:15px}.art{margin:-15px -15px 14px}}
+</style>
+<header><div class="brand"><b>↗</b>SportTutor</div><div id="roles" class="role"></div><div class="row"><small>● 本地模拟</small><button class="tiny" onclick="guide()">体验路线</button><button class="tiny" onclick="resetAll()">重置</button></div></header>
+<main><aside><small>工作空间</small><nav id="nav"></nav><div class="note">本地体验版<br>三端共用模拟数据<br>请勿输入真实个人信息</div></aside><div id="view"></div></main><dialog id="dlg"></dialog><div id="toast"></div>
+<script>
+
+const $=id=>document.getElementById(id), dlg=$('dlg'),key='sportTutor.demo.v1',kids=['林小满','林小舟'],roles=['学员与家长','教练端','管理后台'],menus=[['选课大厅','我的课表','课时与订单','成长与打卡','优惠中心','训练需求','家庭与客服'],['授课日程','排班与接单','学员与打卡','我的结算'],['经营概览','基础资料','产品与排课','交易与退款','营销活动','需求与客服','财务结算','运营与审计']]
+const seed=()=>({kids:[...kids],coaches:['王晨','李悦'],sites:['金水 · 室内篮球馆','二七 · 学校操场','金水 · 羽球一号场'],fees:[60,0,40],times:['周六 09:00','周六 14:00','周日 09:00','周日 15:00','下周六 09:00','下周六 14:00'],products:[
+['篮球私教 · 10 次通用卡','课时包',1400,0,0,10,'普通教练通用 · 支持跨校区'],
+['中考体育 · 寒假提高班','固定班',1200,1,1,2,'两次集训 · 学校操场 · 含场地'],
+['羽毛球 · 双人拼练','拼课',75,0,2,1,'2 人成团 · 每人价格含场地'],
+['篮球 · 一对一体验','单次',150,0,0,1,'单次私教 · 场地费另计']],schedule:{1:[2,3],2:[4]},coupons:[['新客满 1000 减 100',1000,100,-1,'可用']],orders:[],lessons:[],packs:[],cases:[],expenses:[],logs:[],jobs:[],scores:[],notes:[],notice:'寒假班开放报名，支持跨校区约课。',rate:5,fee:80,base:4000,paid:0,stage:0,blocks:[],settle:'待核对'})
+let d=JSON.parse(localStorage.getItem(key)||'null')||seed(),r=0,p=0,k=0,c=0,filter='全部',timer
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),btn=(t,a,cl='')=>`<button type="button" class="${cl}" onclick="${esc(a)}">${esc(t)}</button>`,B=(t,a)=>btn(t,a,'primary'),join=a=>a.join(''),sel=(id,list,v=0,fn='')=>`<select id="${id}" onchange="${esc(fn)}">${join(list.map((n,i)=>`<option value="${i}" ${i==v?'selected':''}>${esc(n)}</option>`))}</select>`,val=id=>$(id).value.trim(),num=id=>Number(val(id)),input=(id,label,v='',type='text')=>`<label>${label}<input id="${id}" value="${esc(v)}" type="${type}" min="0" required maxlength="90"></label>`,tag=t=>`<span class="tag">${esc(t)}</span>`,card=(a,b='',u='')=>`<div class="card"><h3>${esc(a)}</h3><p>${esc(b)}</p><div class="actions">${u}</div></div>`,item=(a,b,u='')=>`<div class="item between"><div><h3>${esc(a)}</h3><div class="sub">${esc(b)}</div></div><div class="row">${u}</div></div>`,grid=a=>`<div class="grid">${join(a)}</div>`,title=t=>`<section><h2>${esc(t)}</h2></section>`,note=t=>`<div class="note">${esc(t)}</div>`,empty=t=>note(t||'暂无记录'),sum=(a,fn)=>Math.round(a.reduce((s,x)=>s+fn(x),0)*100)/100
+function modal(t,b,submit,label='确认'){dlg.innerHTML=`<div class="between"><h2>${esc(t)}</h2>${btn('关闭','dlg.close()','tiny')}</div><hr><form>${b}<div id="err" style="color:#c44"></div>${submit?`<button class="primary">${label}</button>`:''}</form>`;dlg.querySelector('form').onsubmit=e=>{e.preventDefault();submit?.()};dlg.showModal()}
+function err(t){$('err').textContent=t}
+function go(a,b){dlg.close();r=a;p=b;filter='全部';render();scrollTo(0,0)}
+function save(t,a=r,b=p){d.logs.unshift([new Date().toLocaleTimeString(),roles[r],t]);localStorage.setItem(key,JSON.stringify(d));go(a,b);$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2700)}
+function resetAll(){modal('重置演示','只会清除本浏览器中的体育家教模拟数据。',()=>{localStorage.removeItem(key);location.reload()},'重新开始')}
+function ask(t,label,fn,v=''){modal(t,input('answer',label,v),()=>val('answer')?fn(val('answer')):err('请填写内容'))}
+function guide(){modal('体验路线 · 约 3 分钟',note('建议使用林小满和王晨。页面切换后，沿着绿色按钮继续。')+join(['学员 · 购买篮球十次卡并模拟付款','学员 · 使用课时卡约课，支付场地费','教练 · 签到、完课并布置练习','学员 · 查看成长档案，提交打卡','教练 · 点评训练打卡','后台 · 查看课酬与经营收支'].map((x,i)=>item(x,'',btn('前往',`k=0;c=0;go(${['0,0','0,2','1,0','0,3','1,2','2,6'][i]})`))))+note('其他分支：报名班课后请假补课，拼课后模拟成团或失败，申请退包后切到后台审核。'))}
+const hero=`<div class="hero"><svg viewBox="0 0 420 230" preserveAspectRatio="xMaxYMid slice"><g transform="rotate(-28 250 110)"><rect x="65" y="15" width="480" height="230" rx="115" fill="#18735a"/>${join([0,1,2,3,4].map(i=>`<rect x="${65+i*22}" y="${15+i*22}" width="${480-i*44}" height="${230-i*44}" rx="${115-i*22}" stroke="#63b68b" fill="none"/>`))}</g><circle cx="328" cy="58" r="43" fill="#ff9262"/><g stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M212 126L156 156 94 143M215 122L280 136 257 204" stroke="#072f2b" stroke-width="24"/><path d="M209 126L248 72" stroke="#dbfc71" stroke-width="40"/><path d="M239 71L189 64 155 97M251 85L278 109 324 78" stroke="#fbf1da" stroke-width="15"/><path d="M95 142l-9 21M256 205l24 4" stroke="#d9ff79" stroke-width="14"/></g><circle cx="267" cy="38" r="18" fill="#ffdeb1"/><path d="M247 32q4-29 37-9l14 11z" fill="#0b302c"/></svg><div>${tag('SPORTTUTOR   /   训练体验')}<h1>从一节课，开始进步。</h1><p>买卡、预约、完课，再看看你的训练成果。</p>${btn('体验篮球十次卡  →','buy(0)','lime')}</div></div>`
+function art(i){let j=i%3;return `<div class="art" style="background:${['#ffdec3','#d6ebe5','#dfe3ff'][j]}"><svg viewBox="0 0 160 160">${j===0?'<g stroke="#873d20" stroke-width="3"><circle cx="80" cy="80" r="72" fill="#fb8949"/><path d="M80 8V152M8 80H152M32 26Q94 80 32 134M128 26Q66 80 128 134" fill="none"/></g>':j===1?'<g fill="#27896f" stroke="#fff" stroke-width="2">'+join([0,1,2,3].map(x=>`<rect x="${x*14}" y="${x*14+10}" width="200" height="${150-x*28}" rx="${75-x*14}"/>`))+'</g>':'<path d="M60 120L20 20H140L100 120" fill="white" stroke="#8592e0"/><path d="M80 120L45 20M80 120L80 20M80 120L115 20M40 68H120" stroke="#91a0df" stroke-width="3"/><rect x="57" y="105" width="46" height="42" rx="18" fill="#5965a9"/>'}</svg><b>${esc(d.products[i][1])}</b></div>`}
+
+const left=x=>x.n-x.used-x.hold-x.returned,when=l=>`${d.times[l.t]} · ${d.coaches[l.c]} · ${d.sites[l.s]}`,active=l=>!['已取消','请假'].includes(l.state)
+function clash(co,si,t,who=k){return d.blocks.includes(co+'-'+t)||d.lessons.some(l=>active(l)&&l.t==t&&(l.c==co||l.s==si||l.k==who))||Object.entries(d.schedule).some(([i,ts])=>ts.includes(t)&&(d.products[i][3]==co||d.products[i][4]==si))}
+function buy(i,pack=-1,proposal=-1){if(d.products[i][8])return modal("已结束","请重新选课")
+let plan=d.cases[proposal], [n,type,price,co,s,total,desc]=d.products[i],free=type=='单次'||pack>=0,group=!!d.schedule[i],coups=[]
+if(pack>=0&&(!left(d.packs[pack])||d.packs[pack].pending))return modal('暂不可约','无可用课时或退包审核中')
+if(plan){co=plan.co;s=plan.site??s};modal(pack<0?n:'使用一次课时',note(d.kids[k]+' · '+desc)+(free?`<label>教练${sel('co',d.coaches.map((x,j)=>x+(j==1?' · 高级 +50 元':'')),co)}</label><label>场地${sel('si',d.sites.map((x,j)=>x+' · ¥'+d.fees[j]),s)}</label><label>时间 · 每次 90 分钟${sel('tm',d.times)}</label>`:group?note(d.schedule[i].map(t=>d.times[t]).join(' / ')+' · '+d.sites[s]):'')+'<div id="price"></div>',()=>{
+let a=quote();if(plan&&(a.co!=co||a.s!=s))return err('请使用已确认的教练和地点');if(d.private?.[a.s]!==undefined&&(!plan||plan.site!=a.s||plan.k!=k))return err('自备场地请从训练需求确认方案进入');let coupon=coups[num('coupon')-1],pay=a.amount-(coupon?.[2]||0)
+if(free&&clash(a.co,a.s,a.t))return err('教练、学员或场地已被占用，请更换时段')
+if(group&&type=="拼课"&&d.orders.some(o=>o.i==i&&!["已关闭","已退款"].includes(o.state)))return err("已有拼课订单，请在该订单模拟另一人加入");if(group&&(d.orders.some(o=>o.i==i&&o.k==k&&!['已关闭','已退款'].includes(o.state))||d.lessons.some(l=>l.k==k&&active(l)&&d.schedule[i].includes(l.t))))return err('已报名或上课时间冲突')
+let id=d.orders.length
+if(coupon)coupon[4]='锁定'
+if(pack>=0)d.packs[pack].hold++
+let o={id,k,i,pack,name:pack>=0?'预约 · '+n:n,amount:pay,refund:0,state:'待支付',coupon:d.coupons.indexOf(coupon),coach:a.co,type,rate:d.rate,ref:d.ref??-1}
+o.agent=r==2;d.orders.push(o)
+if(free||group)for(let t of free?[a.t]:d.schedule[i])d.lessons.push({oid:id,k,c:a.co,s:a.s,t,name:n,state:'待支付',pack})
+if(!pay)return payOrder(id)
+save('已保留名额，等待付款',r,r==2?3:2);cash(id)
+},'提交预约 / 订单')
+function quote(){let j=free?num('co'):co,z=free?num('si'):s,extra=free?((j==1?50:0)+(pack>=0&&d.products[i][7]?0:d.fees[z])):0
+return {co:j,s:z,t:free?num('tm'):0,amount:(pack>=0?0:price)+extra}}
+function update(){let a=quote();coups=d.coupons.filter(x=>x[4]=='可用'&&x[1]<=a.amount&&(x[3]<0||x[3]==k)&&pack<0)
+$('price').innerHTML=`<label>优惠券${sel('coupon',['不用券',...coups.map(x=>x[0])],coups.length?1:0)}</label><div id="total"></div>`
+function calc(){$('total').textContent=(pack>=0?'冻结 1 次 · ':'')+'合计 ¥'+a.amount+'，应付 ¥'+(a.amount-(coups[num('coupon')-1]?.[2]||0))}
+$('coupon').onchange=calc;calc()}
+if(free)for(let x of ['si','co','tm'])$(x).onchange=update
+update()
+}
+function cash(i){modal('模拟收银台',note(d.orders[i].name)+`<h1>¥${d.orders[i].amount}</h1><p>本地模拟，不会真实扣款。关闭后仍可继续支付。</p>`+(r==2||d.orders[i].agent?btn('登记线下收款',`ask('线下支付','模拟收款凭证编号',v=>{d.orders[${i}].proof=v;save('线下收款待复核',2,3)})`):'')+btn('模拟超时关闭',`closeOrder(${i})`),()=>payOrder(i),'模拟支付成功')}
+const related=i=>d.lessons.filter(l=>l.oid==i)
+function payOrder(i){let o=d.orders[i];if(o.state!='待支付')return
+o.state=o.type=='拼课'?'待成团':'已支付';o.paid=true
+if(o.coupon>=0)d.coupons[o.coupon][4]='已使用';if(o.ref>=0)d["bill"+o.ref]="待核对"
+if(o.type=='课时包'&&o.pack<0)d.packs.push({k:o.k,i:o.i,oid:i,n:d.products[o.i][5],hold:0,used:0,returned:0})
+related(i).forEach(l=>l.state=o.state=='待成团'?'待成团':'已预约')
+if(r==2)return save('后台确认 · '+o.name);save('交易确认 · '+o.name,0,o.type=='课时包'&&o.pack<0||o.state=='待成团'?2:1)}
+function closeOrder(i){let o=d.orders[i];if(related(i).some(l=>['已完成','已签到'].includes(l.state)))return
+if(o.type=='拼课'&&o.name.includes('发起')){delete d.schedule[o.i];d.products[o.i][8]=1}o.state=o.paid?'已退款':'已关闭';o.refund=o.paid?o.amount:0
+if(o.ref>=0)d["bill"+o.ref]="待核对";if(o.coupon>=0)d.coupons[o.coupon][4]='可用'
+if(o.pack>=0)d.packs[o.pack].hold--
+related(i).forEach(l=>l.state='已取消')
+save(o.state+' · 释放本单资源',r,r?3:2)}
+function groupOK(i){d.orders[i].state='已支付';related(i).forEach(l=>l.state='已预约');save('模拟另一人加入，拼课成功',0,1)}
+function refund(j){let x=d.packs[j],o=d.orders[x.oid]
+modal('申请部分退款',note(`仅退可用次数，保留已预约课程。每次 ¥${(o.amount/x.n).toFixed(2)}`)+input('cnt','退还次数',left(x),'number'),()=>{
+let q=num('cnt');if(q<1||q>left(x))return err('超出可退次数')
+x.pending=q;o.state='退款审核中';save('已提交，切换管理后台审核');modal('等待审核',B('去后台审核','go(2,3)'))},'提交退款')}
+function review(j,ok){let x=d.packs[j],o=d.orders[x.oid];if(ok){x.returned+=x.pending;o.refund=+(o.amount*x.returned/x.n).toFixed(2);if(o.refund==o.amount&&o.coupon>=0)d.coupons[o.coupon][4]='可用'}
+if(ok&&o.ref>=0)d['bill'+o.ref]='待核对';x.pending=0;o.state=x.returned==x.n?'已退款':x.returned?'部分退款':'已支付';save(ok?'模拟原路退款完成':'退款驳回，恢复课时')}
+function orders(){return join(d.orders.slice().reverse().filter(o=>r||o.k==k).map(o=>{let i=o.id,ls=related(i),u='',j=d.packs.findIndex(x=>x.oid==i),x=d.packs[j]
+if(o.proof&&o.state=='待支付')u=tag('线下待审核 '+o.proof)+(r==2?B('复核收款',`payOrder(${i})`):'');else if(o.state=='待支付')u=B('继续付款',`cash(${i})`)+btn('关闭订单',`closeOrder(${i})`)
+else if(o.state=='待成团')u=B('模拟成团',`groupOK(${i})`)+btn('模拟未成团退款',`closeOrder(${i})`)
+else if(x?.pending)u=tag(`申请退 ${x.pending} 次 ¥${(o.amount*x.pending/x.n).toFixed(2)}`)+(r?B('批准',`review(${j},1)`)+btn('驳回',`review(${j},0)`):btn('去后台审核','go(2,3)'))
+else if(o.state=='已支付'&&ls.length&&ls.every(l=>l.state=='已预约'))u=btn('取消整单',`closeOrder(${i})`)
+return item(`#${1001+i} ${o.name}`,`${d.kids[o.k]} · ¥${o.amount} · 已退 ¥${o.refund}`,tag(o.state)+u)}))||empty('暂无订单')}
+function reschedule(i){let l=d.lessons[i];modal('选择新时间',sel('newt',d.times),()=>{let t=num('newt');if(clash(l.c,l.s,t,l.k))return err('时间冲突，原安排保留');l.t=t;l.state='已预约';save('课表已更新')})}
+function finish(i){let l=d.lessons[i];modal('确认完课',note(when(l))+input('fb','课堂反馈','动作更稳定，注意节奏')+input('task','课后任务','记录一次自主练习心得'),()=>{
+l.state='已完成';l.fb=val('fb');l.task=val('task');l.fee=d.fee;d["bill"+l.c]="待核对"
+if(l.pack>=0){let x=d.packs[l.pack];x.hold--;x.used++}
+save('完课成功，课酬已生成');modal('课后任务已发布',B('切换学员去打卡',`k=${l.k};go(0,3)`))},'确认完课并布置练习')}
+function lessons(){return join(d.lessons.map((l,i)=>{if(r&&['待支付','待成团'].includes(l.state))return '';if(!active(l)&&l.state!='请假'||(r?l.c!=c:l.k!=k))return ''
+let o=d.orders[l.oid],u=tag(l.state)
+if(l.state=='已预约')u+=r?B('签到',`d.lessons[${i}].state='已签到';save('签到完成')`):B('去教练端签到',`c=${l.c};go(1,0)`)+(o.type=='固定班'?btn('请假',`d.lessons[${i}].state='请假';save('已获得补课资格')`):btn('改期',`reschedule(${i})`)+btn('取消',`closeOrder(${l.oid})`))
+if(l.state=='待支付'&&!r&&!o.proof)u+=btn('继续付款',`cash(${l.oid})`);if(l.state=='请假')u+=btn('安排补课',`reschedule(${i})`)
+if(l.state=='已签到'&&r)u+=B('完课与反馈',`finish(${i})`)
+if(l.state=='已完成')u+=btn('查看反馈',`go(${r},${r?2:3})`)
+return item(l.name+' · '+d.kids[l.k],when(l),u)}))||empty('暂无课次，先到学员端选课并完成模拟支付。')}
+function learn(){return title('测评记录')+join(d.scores.filter(x=>r?x.c==c:x.k==k).map(x=>item(d.kids[x.k],x.text)))+(r?B('录入测评',`modal('新增测评',sel('kid',d.kids)+input('sc','项目与成绩','1000 米 · 4分12秒'),()=>{d.scores.push({k:num('kid'),c,text:val('sc')});save('测评已记录')})`):note('入学测评 · 1000 米 4分50秒　目标 3分50秒'))+title('课堂反馈与课后任务')+join(d.lessons.map((l,i)=>l.fb&&(r?l.c==c:l.k==k)?item(d.kids[l.k]+' · '+l.name,`反馈：${l.fb} ｜ 任务：${l.task} ｜ 打卡：${l.work||'未提交'} ｜ 点评：${l.review||'待点评'}`,r?(l.work?B('点评',`ask('点评','教练反馈',v=>{d.lessons[${i}].review=v;save('点评已发送')})`):''):(l.work?btn('去教练端点评',`c=${l.c};go(1,2)`):B('提交打卡',`ask('训练打卡','成绩或心得',v=>{d.lessons[${i}].work=v;save('打卡成功')})`))+btn('评价',`ask('评价课程','评价内容',v=>{d.cases.push({k,type:'评价',text:v});save('评价已提交')})`)):''))}
+
+function custom(){modal('自备场地约课',note('提交地址 → 管理端指派教练 → 教练确认 → 学员选择时间并支付。')+input('place','模拟上课地址','社区篮球场')+input('need','训练目标与预算','篮球运球，200 元以内'),()=>{let site=d.sites.length;d.private??={};d.private[site]=k;d.sites.push('自备 · '+val('place'));d.fees.push(0);d.cases.push({type:'训练需求',site,k,text:val('place')+' · '+val('need')});save('已发起自备场地需求',0,5)})} function startTeam(){modal('发起双人拼课',note('羽毛球 · 75 元 / 人 · 含场地，报名后可模拟队友加入或截止未成团。')+'教练'+sel('tc',d.coaches)+'时段'+sel('tt',d.times),()=>{let co=num('tc'),t=num('tt');if(clash(co,2,t))return err('时间冲突，请更换时段');let i=d.products.length;d.products.push(['羽毛球 · '+d.kids[k]+' 发起','拼课',75,co,2,1,'双人拼练 · 含场地']);d.schedule[i]=[t];save('已发起拼课，等待报名',0,0);buy(i)})} function request(type){modal(type,input('msg','描述需求、地点或问题'),()=>{d.cases.push({type,k,text:val('msg')});save('已提交至后台')})}
+function cases(){return join(d.cases.map((x,i)=>!r&&x.k!=k||r==1&&x.co!=c?'':item(d.kids[x.k]+' · '+x.type,x.text+' ｜ '+(x.reply||'待处理')+(x.co!=null?' · '+d.coaches[x.co]:'')+(x.ok?' · 教练已确认':''),r==2?B('处理',`handleCase(${i})`):r?btn('确认承接',`d.cases[${i}].ok=true;save('已接单')`):x.ok?B('查看方案',`buy(${x.product},-1,${i})`):x.co!=null?btn('切到教练确认',`c=${x.co};go(1,1)`):x.type=='训练需求'?btn('去后台匹配','go(2,5)'):'')))}
+function handleCase(i){let x=d.cases[i],q=x.type=='训练需求'
+modal('处理记录',note(x.text)+input('reply','回复或方案说明')+(q?'推荐教练'+sel('cc',d.coaches)+'课程产品'+sel('pp',d.products.map(x=>x[0]),3):''),()=>{if(q&&x.site!=null&&d.products[num('pp')][1]!='单次')return err('自备场地请选择单次私教');x.reply=val('reply');if(q){x.co=num('cc');x.product=num('pp');x.ok=false}save('已回复')})}
+function student(){
+if(!p)return hero+`<div class="between note">${esc(d.notice)}<div class="row">${btn('自备场地','custom()','tiny')}${btn('发起拼课','startTeam()','tiny')}</div></div>`+`<div class="filter">${join(['全部','课时包','单次','固定班','拼课'].map(t=>btn(t,`filter='${t}';render()`,t==filter?'primary':'')))}</div>`+grid(d.products.map(([n,t,price,co,s,q,desc],i)=>(!d.products[i][8]&&(filter=='全部'||filter==t))?`<div class="card">${art(i)}<h3>${esc(n)}</h3><p>${esc(desc)}<br>${q} 次 × 90 分钟</p><div class="actions"><span class="price">¥${price}</span>${B(t=='课时包'?'购买课包':'选课报名',`buy(${i})`)}</div></div>`:''))+btn('发布个性化需求',`request('训练需求')`)
+if(p==1)return lessons()+btn('继续选课','go(0,0)')
+if(p==2)return grid(d.packs.map((x,j)=>x.k==k?card(d.products[x.i][0],`可用 ${left(x)} 次 · 冻结 ${x.hold} · 已用 ${x.used} · 已退 ${x.returned}`,left(x)&&!x.pending?B('立即约课',`buy(${x.i},${j})`)+btn('申请退次',`refund(${j})`):tag(x.pending?'审核中':'无可用次数')):''))+btn('选购课程','go(0,0)')+title('交易记录')+orders()
+if(p==3)return learn()
+if(p==4)return grid(d.coupons.map(x=>card(x[0],x[3]<0?'家庭通用':d.kids[x[3]],tag(x[4]))))+btn('领取体验券',`if(!d.claim){d.claim=true;d.coupons.push(['体验优惠 10 元',50,10,-1,'可用']);save('领取成功')}else modal('提示','已经领取过了')`)+title('招生推广')+note('模拟扫描教练专属码，后续订单计入对应教练。')+sel('ref',d.coaches,d.ref??0)+btn('绑定推广教练',`d.ref=num('ref');save('已关联 '+d.coaches[d.ref])`)+(d.ref!=null?tag(d.coaches[d.ref]):'')
+if(p==5)return B('发布训练需求',`request('训练需求')`)+title('处理进度')+cases()
+return grid(d.kids.map((x,i)=>card(x,'已绑定学员',btn('切换',`k=${i};go(0,0)`))))+B('添加孩子',`addName('kids','学员姓名')`)+title('客服与反馈')+btn('提交工单',`request('客服')`)+cases()}
+function addName(a,t){ask('新增资料',t,v=>{d[a].push(v);save('资料已添加')})}
+function wage(j){let done=d.lessons.filter(l=>l.c==j&&l.fb),w=sum(done,l=>l.fee),com=sum(d.orders,o=>o.ref==j&&o.paid&&o.pack<0?(o.amount-o.refund)*(o.rate??d.rate)/100:0),base=j==0?d.base:0
+return {base,w,com,total:+(base+w+com).toFixed(2)}}
+function bill(j){let x=wage(j),state=d['bill'+j]||'待核对'
+return item(`${d.coaches[j]} · ¥${x.total}`,`底薪 ${x.base}  +  课酬 ${x.w}  +  招生 ${x.com}`,tag(state)+(state=='已发放'?'':r==1?B('确认账单',`d.bill${j}='已核对';save('已确认')`)+btn('异议',`request('账单异议')`):state=='已核对'?B('审核并登记发放',`d.bill${j}='已发放';save('模拟发放已记录')`):''))}
+function coach(){
+if(!p)return note('演示中可提前签到。切换右上方教练查看对应课次。')+lessons()
+if(p==2)return learn()
+if(p==3)return bill(c)+join(d.lessons.filter(l=>l.c==c&&l.fb).map(l=>item(l.name,when(l),tag('¥'+l.fee))))
+return title('待承接方案')+cases()+title('我的排班')+join(d.times.map((t,i)=>item(t,'90 分钟',clash(c,-1,i,-1)&&!d.blocks.includes(c+'-'+i)?tag('已有课次'):btn(d.blocks.includes(c+'-'+i)?'恢复开放':'设为休息',`toggle(${i})`))))}
+function toggle(i){let id=c+'-'+i;d.blocks=d.blocks.includes(id)?d.blocks.filter(x=>x!=id):[...d.blocks,id];save('排班已更新')}
+function product(){modal('发布新产品',input('pn','名称')+sel('ptype',['课时包','单次','固定班','拼课'])+input('amt','售价 / 人',500,'number')+input('qty','课时包次数',5,'number')+sel('inc',['课时包另付场地费','课时包免场地费'])+'<label>教练'+sel('pc',d.coaches)+'</label>场地'+sel('ps',d.sites)+'<label>班课 / 拼课首个时段'+sel('pt',d.times)+'</label>',()=>{
+let j=num('ptype'),co=num('pc'),s=num('ps'),t=num('pt'),i=d.products.length
+if(!num('amt')||!num('qty'))return err('售价和次数需为正数')
+if(j>=2){if(clash(co,s,t,-1))return err('时段冲突，请更换时间');d.schedule[i]=[t]}
+d.products.push([val('pn'),['课时包','单次','固定班','拼课'][j],num('amt'),co,s,j?1:num('qty'),j>=2?'已排课 · 含场地':!j&&num('inc')?'免场地费':'场地费另计',!j&&num('inc')]);save('新产品已上架')},'确认发布')}
+function admin(){
+let paid=sum(d.orders,o=>o.paid?o.amount:0),refunds=sum(d.orders,o=>o.refund),cost=sum(d.expenses,x=>x[1]),w
+w=sum(d.coaches.map((_,j)=>wage(j)),x=>x.total)
+let stats=grid([['实际收款',paid],['退款',refunds],['净收款',+(paid-refunds).toFixed(2)],['应发薪酬',w],['日常支出',cost],['已完成课次',d.lessons.filter(l=>l.fb).length]].map(([t,v],i)=>`<div class="card">${t}<div class="stat">${i==5?'':'¥'}${v}</div></div>`))
+if(!p)return stats+note('演示账期 · 王晨为全职教练，其余为兼职。净收款包含预付课时。')+title('快速处理')+grid([card('交易与退款',d.packs.filter(x=>x.pending).length+' 项待审核',B('查看订单','go(2,3)')),card('需求与客服',d.cases.filter(x=>!x.reply).length+' 条待回复',B('处理','go(2,5)')),card('教学资源',d.products.length+' 个产品',B('排课','go(2,2)'))])
+if(p==1)return title('教练')+join(d.coaches.map((x,i)=>item(x,i?'兼职':'全职',btn('查看日程',`c=${i};go(1,0)`))))+btn('新增教练',`addName('coaches','姓名')`)+title('校区与场地')+join(d.sites.map((s,i)=>item(s,'每节 ¥'+d.fees[i],btn('修改费用',`numberEdit('fees',${i})`))))+B('录入场地',`modal('场地',input('sn','校区与场地')+input('sf','费用',0,'number'),()=>{d.sites.push(val('sn'));d.fees.push(num('sf'));save('场地已添加')})`)+title('学员')+note(d.kids.join(' · '))+btn('新增学员',`addName('kids','姓名')`)
+if(p==2)return B('新增产品与排课','product()')+title('在售产品')+join(d.products.map((x,i)=>item(x[0],`¥${x[2]} · ${x[1]} · `+(d.schedule[i]?.map(t=>d.times[t]).join(' / ')||'自由预约'),btn('调价',`numberEdit('product',${i})`))))
+if(p==3)return B('代学员下单',`modal('后台代下单',sel('customer',d.kids)+sel('package',d.products.map(x=>x[0])),()=>{k=num('customer');let i=num('package');if(d.products[i][8])return err('已下架');dlg.close();buy(i)})`)+title('收款与售后')+orders()
+if(p==4)return B('定向发券',`modal('发放优惠券',sel('to',d.kids)+input('min','满减门槛',500,'number')+input('cut','减免金额',50,'number'),()=>{if(num('min')<num('cut')||!num('cut'))return err('请检查金额');d.coupons.push(['满'+num('min')+'减'+num('cut'),num('min'),num('cut'),num('to'),'可用']);save('定向券已发放')})`)+title('优惠券明细')+join(d.coupons.map(x=>item(x[0],d.kids[x[3]]||'家庭通用',tag(x[4]))))
+if(p==5)return cases()||empty('学员提交的需求和投诉会出现在这里')
+if(p==6)return stats+title('教练账单')+join(d.coaches.map((_,j)=>bill(j)))+btn('设置课时费 ¥'+d.fee,`numberEdit('fee')`)+btn('设置招生提成 '+d.rate+'%',`numberEdit('rate')`)+title('日常支出')+join(d.expenses.map(x=>item(x[0],'¥'+x[1])))+B('登记支出',`modal('日常支出',input('en','用途','场地租金')+input('ea','金额',500,'number'),()=>{d.expenses.push([val('en'),num('ea')]);save('支出已登记')})`)
+return note(d.notice)+btn('修改首页公告',`ask('公告','正文',v=>{d.notice=v;save('已发布公告')},d.notice)`)+title('操作记录')+join(d.logs.map(x=>item(x[2],x[0]+' · '+x[1])))}
+function numberEdit(a,i){let x=a=='product'?d.products[i]:a=='fees'?d.fees:d,j=a=='product'?2:a=='fees'?i:a
+modal('调整规则',input('n','新数值',x[j],'number'),()=>{if(a=='rate'&&num('n')>100)return err('提成不可超过100%');let old=x[j];x[j]=num('n');save('规则更新 '+old+' → '+x[j])})}
+function render(){
+$('roles').innerHTML=join(roles.map((x,i)=>btn(x,`go(${i},0)`,r==i?'on':'')))
+$('nav').innerHTML=join(menus[r].map((x,i)=>`<button class="${i==p?'on':''}" onclick="go(${r},${i})"><span aria-hidden="true">${['◈','◷','▤','⌁','◇','◎','☷','⚙'][i]}</span>${x}</button>`))
+$('view').innerHTML=`<div class="between top"><h1>${menus[r][p]}</h1><div class="row">${r==2?tag('平台管理员'):r?'当前教练 '+sel('coach',d.coaches,c,"c=num('coach');render()"):'上课人 '+sel('child',d.kids,k,"k=num('child');render()")}</div></div>`+[student,coach,admin][r]()}
+render()
+</script></html>

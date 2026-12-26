@@ -1,0 +1,80 @@
+SportTutor V9 · Windows · 2026-12-26
+JAR SHA256  35D72795BC95732A6B0A6362F6C6F35A6A08D2F269A52BBF416964A057E9DBEE
+
+Before fixes on V3, the following two regression checks failed as expected
+✖ revoking one identity does not log out the parent and exporting is scoped (254.974ms)
+✖ pending refund blocks leave (163.4654ms)
+Re-enabled coach session returned HTTP 200. Leave during refund review returned HTTP 200.
+
+Build
+web-build.log DONE  Build complete.
+student-build.log DONE  Build complete.
+coach-build.log DONE  Build complete.
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.121 s -- in com.sporttutor.trade.PricingTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+Latest QA integration run
+✔ authentication, role boundary, family ownership and price tampering (208.8269ms)
+✔ resource conflicts, last seat, retry key, cancellation and payment replay (420.3517ms)
+✔ pass issued once, reserve, release and concurrent refund exclusion (585.8203ms)
+✔ entire class, personal leave, single makeup redemption (581.4967ms)
+✔ discount quota and group formation after second payment (375.8524ms)
+✔ offline receipt requires a second operator, finance reconciliation (156.6972ms)
+✔ custom request, self supplied site and private matching (191.352ms)
+✔ real check-in, feedback, payroll exactly once, media access, rebooking and expiry (13355.243ms)
+✔ monthly payroll dispute, adjustment and approval (416.7165ms)
+✔ student check-in log, ticket, logout revokes token (205.8108ms)
+✔ campus isolation, shift limits, price snapshot and hot catalog invalidation (561.8122ms)
+✔ revoking one identity does not log out the parent and exporting is scoped (305.8689ms)
+✔ pending refund blocks leave (222.9614ms)
+✔ 20 parallel buyers of one seat leave exactly one pending order (273.4165ms)
+✔ guardian consent, read scope and optimistic edits (232.598ms)
+✔ FIFO priority, released seat, time blocks and class rescheduling (399.3719ms)
+✔ offline reject, independent payout and second person verification (336.3704ms)
+✔ offline channel, lost callback, duplicate settlement, anomaly and late refund (16054.4525ms)
+✔ grading bands, assignment privacy and once-only review, expense reversal (228.2783ms)
+✔ shared venue capacity, commute time and rate snapshots (240.8277ms)
+✔ password rotation, disabling a whole account and new-customer voucher (714.4579ms)
+✔ batch class, snapshot per student, partial class exit and proof of amount (9349.8456ms)
+✔ campaign pause, paid group cannot count paused refunds, ticket followup (740.8868ms)
+✔ per-account login budget, malformed commands and oversize requests (26.0931ms)
+✔ spreadsheet validation, rollback and replay across identical requests (145.7057ms)
+✔ same request key race and nonce mismatch under contention (109.0823ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 47624.0583
+
+Latest Chrome run
+  ok 1 tests\browser.spec.cjs:19:1 › 学员手机选课、试算、下单、支付、查看卡和退出 (1.4s)
+  ok 2 tests\browser.spec.cjs:45:1 › 管理后台全部菜单，添加校区和搜索 (1.9s)
+  ok 3 tests\browser.spec.cjs:63:1 › 教练移动端权限和成长页面 (757ms)
+  ok 4 tests\browser.spec.cjs:74:1 › 财务对账与登录失败分支 (800ms)
+  ok 5 tests\browser.spec.cjs:84:1 › 学生提交训练与后台点评，跨角色核对结果 (2.2s)
+  ok 6 tests\browser.spec.cjs:141:1 › 费用更正保留原记录，刷新后冲销不可重复 (1.1s)
+  ok 7 tests\browser.spec.cjs:158:1 › 学员粘贴预检，重复行不提交 (1.2s)
+  7 passed (11.4s)
+
+Isolated system checks
+PASS two JVMs shared MySQL + Redis: 32 children in one family, one slot, 1 booked, 31 conflicts, 12 payment retries, 1 cash row; burst wall time 187.4 ms
+PASS only one matching notice in recipient inbox
+PASS broker down: command committed with durable failure and retry
+PASS broker restored: notice arrived
+PASS manual replay: one inbox row
+PASS Redis unavailable: protected request rejected with 503
+PASS Redis recovered: login and read authorized
+PASS recovered QA schema, orders, passes, accounts, entries, net cash and image counts in 8.5s.
+PASS startup 1 - 9 migrations, 4 accounts, 4 products, 9 lessons
+PASS startup 2 - 9 migrations, 4 accounts, 4 products, 9 lessons
+
+Local release checks
+2026-12-26T11:40:52.868+08:00  INFO 28232 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 6 migrations to schema `sporttutor`, now at version v9 (execution time 00:01.113s)
+PASS 8080 parent login, navigation, logout
+PASS 8080 coach login, navigation, logout
+PASS 8080 admin login, navigation, logout
+PASS 8080 finance login, navigation, logout

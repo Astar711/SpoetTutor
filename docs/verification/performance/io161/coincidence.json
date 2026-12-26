@@ -1,0 +1,80 @@
+{
+  "before": {
+    "normal": {
+      "windows": 853,
+      "hostSync20": 1,
+      "volumeSync20": 1,
+      "hostReadOrWrite5": 35,
+      "logSyncHits": 1863,
+      "samples": 4189
+    },
+    "moderate": {
+      "windows": 19,
+      "hostSync20": 4,
+      "volumeSync20": 16,
+      "hostReadOrWrite5": 14,
+      "logSyncHits": 65,
+      "samples": 93
+    },
+    "slow": {
+      "windows": 16,
+      "hostSync20": 8,
+      "volumeSync20": 16,
+      "hostReadOrWrite5": 15,
+      "logSyncHits": 59,
+      "samples": 80
+    }
+  },
+  "after": {
+    "normal": {
+      "windows": 809,
+      "hostSync20": 0,
+      "volumeSync20": 1,
+      "hostReadOrWrite5": 16,
+      "logSyncHits": 1803,
+      "samples": 3974
+    },
+    "moderate": {
+      "windows": 61,
+      "hostSync20": 9,
+      "volumeSync20": 22,
+      "hostReadOrWrite5": 20,
+      "logSyncHits": 192,
+      "samples": 298
+    },
+    "slow": {
+      "windows": 18,
+      "hostSync20": 16,
+      "volumeSync20": 18,
+      "hostReadOrWrite5": 18,
+      "logSyncHits": 71,
+      "samples": 89
+    }
+  },
+  "both": {
+    "normal": {
+      "windows": 1662,
+      "hostSync20": 1,
+      "volumeSync20": 2,
+      "hostReadOrWrite5": 51,
+      "logSyncHits": 3666,
+      "samples": 8163
+    },
+    "moderate": {
+      "windows": 80,
+      "hostSync20": 13,
+      "volumeSync20": 38,
+      "hostReadOrWrite5": 34,
+      "logSyncHits": 257,
+      "samples": 391
+    },
+    "slow": {
+      "windows": 34,
+      "hostSync20": 24,
+      "volumeSync20": 34,
+      "hostReadOrWrite5": 33,
+      "logSyncHits": 130,
+      "samples": 169
+    }
+  }
+}

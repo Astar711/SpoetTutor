@@ -1,0 +1,57 @@
+SportTutor · 2026-12-26 · Windows QA
+
+Java 与前端构建
+DONE  Build complete.
+DONE  Build complete.
+DONE  Build complete.
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in com.sporttutor.trade.PricingTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0
+[INFO] sport-tutor-parent ................................. SUCCESS [  0.191 s]
+[INFO] sport-tutor-common ................................. SUCCESS [  2.427 s]
+[INFO] sport-tutor-member ................................. SUCCESS [  0.962 s]
+[INFO] sport-tutor-booking ................................ SUCCESS [  0.285 s]
+[INFO] sport-tutor-trade .................................. SUCCESS [  0.380 s]
+[INFO] sport-tutor-teaching ............................... SUCCESS [  0.292 s]
+[INFO] sport-tutor-resource ............................... SUCCESS [  0.434 s]
+[INFO] sport-tutor-app .................................... SUCCESS [  3.840 s]
+[INFO] BUILD SUCCESS
+
+HTTP 业务测试
+✔ authentication, role boundary, family ownership and price tampering (145.8855ms)
+✔ resource conflicts, last seat, retry key, cancellation and payment replay (268.5149ms)
+✔ pass issued once, reserve, release and concurrent refund exclusion (559.9898ms)
+✔ entire class, personal leave, single makeup redemption (256.5569ms)
+✔ discount quota and group formation after second payment (253.3153ms)
+✔ offline receipt requires a second operator, finance reconciliation (113.0855ms)
+✔ custom request, self supplied site and private matching (243.3358ms)
+✔ real check-in, feedback, payroll exactly once, media access, rebooking and expiry (13332.029ms)
+✔ monthly payroll dispute, adjustment and approval (419.0348ms)
+✔ student check-in log, ticket, logout revokes token (80.3632ms)
+✔ campus isolation, shift limits, price snapshot and hot catalog invalidation (595.6199ms)
+✔ revoking one identity does not log out the parent and exporting is scoped (270.5112ms)
+✔ 20 parallel buyers of one seat leave exactly one pending order (223.8471ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17883.0387
+
+Playwright Chrome
+  ok 1 tests\browser.spec.cjs:19:1 › 学员手机选课、试算、下单、支付、查看卡和退出 (1.4s)
+  ok 2 tests\browser.spec.cjs:45:1 › 管理后台全部菜单，添加校区和搜索 (1.7s)
+  ok 3 tests\browser.spec.cjs:63:1 › 教练移动端权限和成长页面 (762ms)
+  ok 4 tests\browser.spec.cjs:74:1 › 财务对账与登录失败分支 (819ms)
+  4 passed (6.6s)
+
+npm audit（重建时另行复验）
+{
+  "info": 0,
+  "low": 0,
+  "moderate": 0,
+  "high": 0,
+  "critical": 0,
+  "total": 0
+}

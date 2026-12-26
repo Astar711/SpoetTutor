@@ -1,0 +1,16 @@
+{
+  "pages": [
+    {
+      "path": "pages/index/index",
+      "style": {
+        "navigationBarTitleText": "体育家教",
+        "navigationStyle": "custom"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarBackgroundColor": "#102f31",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f6f2"
+  }
+}

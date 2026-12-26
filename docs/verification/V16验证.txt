@@ -1,0 +1,145 @@
+SportTutor V16 · Windows · 2026-12-26
+JAR SHA256  1CFA9329030D18A886EA1D138A0F34FBD17D4A2A1FCA77AC9AF5997B6260899F
+
+Build
+web-build.log DONE  Build complete.
+student-build.log DONE  Build complete.
+coach-build.log DONE  Build complete.
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.232 s -- in com.sporttutor.ops.ControlTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.068 s -- in com.sporttutor.trade.PricingTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+
+Client unit tests
+✔ finance template only exposes selected sections and no export (4.2007ms)
+✔ read access to records and images does not imply upload (1.0779ms)
+✔ venue allowance never rolls into the teacher premium (0.6328ms)
+✔ early price replaces base only, coupon threshold then checks subtotal (0.5525ms)
+✔ class venue fees accrue per session, early price applies once (1.2588ms)
+✔ pending closure restricts new actions, and review is reserved for the unrestricted admin (0.4408ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 161.1229
+
+QA integration run
+✔ authentication, role boundary, family ownership and price tampering (284.6652ms)
+✔ resource conflicts, last seat, retry key, cancellation and payment replay (788.6228ms)
+✔ pass issued once, reserve, release and concurrent refund exclusion (1366.2024ms)
+✔ entire class, personal leave, single makeup redemption (594.5689ms)
+✔ discount quota and group formation after second payment (546.7785ms)
+✔ offline receipt requires a second operator, finance reconciliation (221.8526ms)
+✔ custom request, self supplied site and private matching (327.2021ms)
+✔ real check-in, feedback, payroll exactly once, media access, rebooking and expiry (19384.7957ms)
+✔ monthly payroll dispute, adjustment and approval (620.183ms)
+✔ student check-in log, ticket, logout revokes token (461.0457ms)
+✔ campus isolation, shift limits, price snapshot and hot catalog invalidation (1168.7731ms)
+✔ revoking one identity does not log out the parent and exporting is scoped (532.7361ms)
+✔ pending refund blocks leave (478.0811ms)
+✔ 20 parallel buyers of one seat leave exactly one pending order (474.4762ms)
+✔ guardian consent, read scope and optimistic edits (492.6303ms)
+✔ FIFO priority, released seat, time blocks and class rescheduling (1230.1182ms)
+✔ offline reject, independent payout and second person verification (1038.5537ms)
+✔ offline channel, lost callback, duplicate settlement, anomaly and late refund (17102.1745ms)
+✔ grading bands, assignment privacy and once-only review, expense reversal (728.0555ms)
+✔ shared venue capacity, commute time and rate snapshots (810.3722ms)
+✔ password rotation, disabling a whole account and new-customer voucher (966.0051ms)
+✔ batch class, snapshot per student, partial class exit and proof of amount (10395.2097ms)
+✔ campaign pause, paid group cannot count paused refunds, ticket followup (1658.4025ms)
+✔ per-account login budget, malformed commands and oversize requests (39.4922ms)
+✔ spreadsheet validation, rollback and replay across identical requests (281.7597ms)
+✔ same request key race and nonce mismatch under contention (271.041ms)
+✔ restricted finance policy, current role only, stale revisions and expired postings (1105.3592ms)
+✔ delegated administration has no account management, grants or private contacts (346.1134ms)
+✔ scoped family consent, protected profile, separate photo permission, revocation and deletion (1562.2726ms)
+✔ early bird household races, inventory rollback, cancellation and full refund (1320.5448ms)
+✔ pass venue allowance and grade, concurrent extensions, cumulative ceiling (1737.163ms)
+✔ chunked JSON body limit and monitoring token boundary (962.1255ms)
+✔ refund monitor opens one alert, acknowledges once and recovers (26528.4011ms)
+✔ strict roster, coach grade, certification expiry and staff scheduling conflicts (922.0292ms)
+✔ account closure has identity checks, balances block and cancellation is reversible (3203.9801ms)
+✔ only one closure approval, revokes sharing, erases records and cannot be re-enabled (7263.4083ms)
+ℹ tests 36
+ℹ suites 0
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 109416.1958
+
+Chrome run
+  ok  1 tests\browser.spec.cjs:19:1 › 学员手机选课、试算、下单、支付、查看卡和退出 (2.2s)
+  ok  2 tests\browser.spec.cjs:45:1 › 管理后台全部菜单，添加校区和搜索 (5.2s)
+  ok  3 tests\browser.spec.cjs:63:1 › 教练移动端权限和成长页面 (1.2s)
+  ok  4 tests\browser.spec.cjs:74:1 › 财务对账与登录失败分支 (1.2s)
+  ok  5 tests\browser.spec.cjs:84:1 › 学生提交训练与后台点评，跨角色核对结果 (4.0s)
+  ok  6 tests\browser.spec.cjs:141:1 › 费用更正保留原记录，刷新后冲销不可重复 (1.9s)
+  ok  7 tests\browser.spec.cjs:158:1 › 学员粘贴预检，重复行不提交 (1.8s)
+  ok  8 tests\browser.spec.cjs:176:1 › 新建只读模板、委派财务登录和菜单裁剪 (3.2s)
+  ok  9 tests\browser.spec.cjs:215:1 › 家庭共享缺省为摘要，后台材料显式查阅 (3.1s)
+  ok 10 tests\browser.spec.cjs:234:1 › 家庭注销前检查、重新登录和撤回 (3.3s)
+  ok 11 tests\browser.spec.cjs:261:1 › 主管理员确认注销，需要显式输入确认语，结果可追溯 (6.9s)
+  11 passed (37.1s)
+
+Isolated system checks
+PASS two JVMs shared MySQL + Redis: 32 children in one family, one slot, 1 booked, 31 conflicts, 12 payment retries, 1 cash row; burst wall time 300.3 ms
+PASS only one matching notice in recipient inbox
+PASS broker down: command committed with durable failure and retry
+PASS broker restored: notice arrived
+PASS manual replay: one inbox row
+PASS Redis unavailable: protected request rejected with 503
+PASS Redis recovered: login and read authorized
+PASS deletion ledger for 4 closed accounts, no forbidden data after isolated restore
+PASS recovered QA schema, orders, passes, accounts, entries, net cash and image counts in 13.3s.
+PASS startup 1 - 16 migrations, 4 accounts, 4 products, 9 lessons
+PASS startup 2 - 16 migrations, 4 accounts, 4 products, 9 lessons
+PASS protected field and version markers, contact / caution / photo / private venue counts 6 / 6 / 16 / 21.
+PASS Prometheus authenticated scrape of six business metrics and validation of six rules
+PASS application rejected mismatched privacy key
+PASS non-root read-only container, no local payment simulation, health and authenticated dashboard
+PASS unauthorized request denied, Prometheus firing delivered via Alertmanager after 503 retry
+PASS authenticated QA scrape restored, matching resolved webhook delivered
+PASS synthetic data before snapshot, including private fields, venue and image
+PASS order, cash, pass and account closure committed AFTER snapshot
+PASS delayed replica held back before promotion, pre-closure snapshot rejected
+PASS MySQL snapshot plus TLS binlog replication, closure and paid amount caught up
+PASS promoted authenticated business data, no revived account, protected fields and image
+PASS planned write interruption including drain, catch-up and readback 22.09 s
+PASS cutover from database stop to authorized new write 19.24 s, old token rejected
+PASS interrupted key rotation retained recovery marker, no service with corrupted field
+PASS rotated authenticated business data, no revived account, protected fields and image
+PASS stale version and wrong current key both refused
+PASS new-only authenticated business data, no revived account, protected fields and image
+PASS version 2 only, new writes verified, all four ciphertext headers and rotation history checked
+PASS failback authenticated business data, no revived account, protected fields and image
+PASS reverse TLS replication, version 2 read and write, no stale session after planned failback
+
+Two isolated sustained runs, 350ms think time, Windows, one host. Other QA tasks ran concurrently.
+Load-test JAR before additional closure checks for delegated operations: 298A562DFFB33438A73074751B2FB8DC244E22135E0EFEEF440215D7636EC3B9
+100 families, 6 minutes
+{"workers":100,"elapsed":361.52,"rps":258.36,"requests":93400,"errors":0,"rateLimited":0,"p50":26.1,"p95":82.2,"p99":188.3,"max":939.8,"endpoints":{"dashboard":{"requests":23350,"errors":0,"rateLimited":0,"p50":40,"p95":104.1,"p99":231.5,"max":939.8},"catalog":{"requests":23350,"errors":0,"rateLimited":0,"p50":4.9,"p95":23.9,"p99":78.9,"max":312.6},"commands/order":{"requests":23350,"errors":0,"rateLimited":0,"p50":24.7,"p95":86.1,"p99":195.8,"max":574.9},"commands/pay":{"requests":7800,"errors":0,"rateLimited":0,"p50":30.4,"p95":95.4,"p99":177.6,"max":393},"commands/cancel":{"requests":15550,"errors":0,"rateLimited":0,"p50":25.6,"p95":84.2,"p99":203.4,"max":635.3}},"pool":{"probes":176,"size":12,"activePeak":12,"pendingPeak":37},"windows":[{"minute":1,"requests":15559,"errors":0,"rateLimited":0,"p50":25.9,"p95":68.7,"p99":156.6,"max":346.5},{"minute":2,"requests":15883,"errors":0,"rateLimited":0,"p50":23.8,"p95":48.7,"p99":77.9,"max":229.3},{"minute":3,"requests":15332,"errors":0,"rateLimited":0,"p50":27.3,"p95":117,"p99":234.3,"max":412.3},{"minute":4,"requests":15746,"errors":0,"rateLimited":0,"p50":25.1,"p95":60.9,"p99":129.6,"max":358.1},{"minute":5,"requests":15626,"errors":0,"rateLimited":0,"p50":25.5,"p95":73.9,"p99":148.5,"max":423.1},{"minute":6,"requests":15254,"errors":0,"rateLimited":0,"p50":31.2,"p95":123.7,"p99":327.8,"max":939.8}],"observedAt":"2026-12-26T04:38:12.738Z"}
+PASS orders and pass counts 23350 7800 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 23350	7800	15550	7800	7800	10140000.00
+120 families, 10 minutes
+{"workers":120,"elapsed":601.46,"rps":284.8,"requests":171296,"errors":0,"rateLimited":0,"p50":31.9,"p95":232.4,"p99":680.7,"max":2845,"endpoints":{"dashboard":{"requests":42824,"errors":0,"rateLimited":0,"p50":47.9,"p95":274.6,"p99":692.2,"max":2490.5},"catalog":{"requests":42824,"errors":0,"rateLimited":0,"p50":6.1,"p95":111.9,"p99":464.6,"max":2168.9},"commands/order":{"requests":42824,"errors":0,"rateLimited":0,"p50":29.5,"p95":252.3,"p99":840.1,"max":2845},"commands/pay":{"requests":14293,"errors":0,"rateLimited":0,"p50":34.5,"p95":279.7,"p99":608.9,"max":2251.4},"commands/cancel":{"requests":28531,"errors":0,"rateLimited":0,"p50":30.3,"p95":255.3,"p99":811.6,"max":2789.2}},"pool":{"probes":289,"size":12,"activePeak":12,"pendingPeak":50},"windows":[{"minute":1,"requests":18319,"errors":0,"rateLimited":0,"p50":27.7,"p95":114.5,"p99":214.6,"max":473.7},{"minute":2,"requests":18557,"errors":0,"rateLimited":0,"p50":28.3,"p95":89.2,"p99":182.9,"max":536.9},{"minute":3,"requests":17236,"errors":0,"rateLimited":0,"p50":35.1,"p95":251.1,"p99":431.8,"max":732.4},{"minute":4,"requests":16665,"errors":0,"rateLimited":0,"p50":45.2,"p95":280.5,"p99":379.1,"max":690.6},{"minute":5,"requests":14958,"errors":0,"rateLimited":0,"p50":78.4,"p95":411.5,"p99":615.2,"max":1016.1},{"minute":6,"requests":16323,"errors":0,"rateLimited":0,"p50":46.7,"p95":315.6,"p99":680.2,"max":1617.9},{"minute":7,"requests":12531,"errors":0,"rateLimited":0,"p50":35.5,"p95":1499.4,"p99":2020.3,"max":2845},{"minute":8,"requests":18915,"errors":0,"rateLimited":0,"p50":24.4,"p95":61.7,"p99":93.7,"max":414.4},{"minute":9,"requests":19004,"errors":0,"rateLimited":0,"p50":23.8,"p95":56.9,"p99":83.5,"max":176.5},{"minute":10,"requests":18788,"errors":0,"rateLimited":0,"p50":28.5,"p95":85.9,"p99":137.9,"max":221.1}],"observedAt":"2026-12-26T04:55:01.521Z"}
+PASS orders and pass counts 42824 14293 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 42824	14293	28531	14293	14293	18580900.00
+
+Release jar additional 32-family one minute check
+{"workers":32,"elapsed":61.45,"rps":81.56,"requests":5012,"errors":0,"rateLimited":0,"p50":27.8,"p95":65.9,"p99":96,"max":135.8,"endpoints":{"dashboard":{"requests":1253,"errors":0,"rateLimited":0,"p50":43.3,"p95":82.8,"p99":112.7,"max":135.8},"catalog":{"requests":1253,"errors":0,"rateLimited":0,"p50":6.1,"p95":13.6,"p99":24.9,"max":53.8},"commands/order":{"requests":1253,"errors":0,"rateLimited":0,"p50":26.3,"p95":54.2,"p99":68.1,"max":79.5},"commands/pay":{"requests":421,"errors":0,"rateLimited":0,"p50":37.7,"p95":86.4,"p99":102.1,"max":126.4},"commands/cancel":{"requests":832,"errors":0,"rateLimited":0,"p50":30.1,"p95":71.9,"p99":89.9,"max":112.3}},"pool":{"probes":31,"size":12,"activePeak":12,"pendingPeak":5},"windows":[{"minute":1,"requests":5012,"errors":0,"rateLimited":0,"p50":27.8,"p95":65.9,"p99":96,"max":135.8}],"observedAt":"2026-12-26T04:56:51.156Z"}
+PASS orders and pass counts 1253 421 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 1253	421	832	421	421	547300.00
+
+Local release checks
+2026-12-26T12:56:17.934+08:00  INFO 29856 --- [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 2 migrations to schema `sporttutor`, now at version v16 (execution time 00:00.365s)
+PASS 8080 parent login, navigation, logout
+PASS 8080 coach login, navigation, logout
+PASS 8080 admin login, navigation, logout
+PASS 8080 finance login, navigation, logout

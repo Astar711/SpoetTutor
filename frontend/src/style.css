@@ -1,0 +1,527 @@
+page,
+.shell {
+  background: #f5f6f2;
+  color: #142f30;
+  min-height: 100vh;
+  font:
+    15px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    "Microsoft YaHei",
+    sans-serif;
+}
+view,
+input,
+button {
+  box-sizing: border-box;
+}
+button {
+  font: inherit;
+  line-height: 1.5;
+  margin: 0;
+  border-radius: 12px;
+  border: none;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 17px;
+  cursor: pointer;
+}
+button:after {
+  border: none;
+}
+.primary,
+.selected {
+  background: #11554d !important;
+  color: white !important;
+}
+.primary:hover {
+  background: #173c38 !important;
+}
+.full {
+  width: 100%;
+  margin-top: 22px;
+  padding: 14px;
+}
+.light,
+.pill {
+  background: #e9f1ed;
+  color: #16594f;
+}
+.light:hover,
+.pill:hover {
+  background: #d4e9df;
+}
+.signin,
+.workspace,
+.line,
+.choices,
+.buttons,
+.top,
+.brand {
+  display: flex;
+  align-items: center;
+}
+.line,
+.top {
+  justify-content: space-between;
+  gap: 12px;
+}
+.choices,
+.buttons,
+.top {
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.pill {
+  padding: 8px 13px;
+  border-radius: 99px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.signin {
+  min-height: 100vh;
+  justify-content: center;
+  gap: 8vw;
+  padding: 32px;
+}
+.cover,
+.banner {
+  background: linear-gradient(135deg, #113437, #166656);
+  color: white;
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  isolation: isolate;
+}
+.cover {
+  width: 48%;
+  max-width: 670px;
+  height: 84vh;
+  min-height: 460px;
+  padding: 48px;
+}
+.track {
+  position: absolute;
+  width: 85%;
+  height: 85%;
+  border-radius: 100%;
+  border: 2px solid #ffffff77;
+  right: -37%;
+  bottom: -40%;
+  box-shadow:
+    0 0 0 22px #ffffff11,
+    0 0 0 24px #ffffff66,
+    0 0 0 50px #ffffff0a,
+    0 0 0 52px #ffffff55,
+    0 0 0 78px #ffffff08,
+    0 0 0 80px #ffffff44;
+  z-index: -1;
+  transform: rotate(-32deg);
+}
+.inner {
+  right: -51%;
+  bottom: -36%;
+  border-width: 3px;
+  box-shadow: none;
+}
+.ball {
+  position: absolute;
+  width: 8vw;
+  height: 8vw;
+  background: radial-gradient(circle at 30% 22%, #f1ffb3, #b9e446 58%, #8daf25);
+  bottom: 23%;
+  right: 13%;
+  border-radius: 50%;
+  box-shadow: 6px 18px 30px #082b3166;
+  z-index: -1;
+}
+.brand {
+  font-size: 20px;
+  letter-spacing: 1px;
+  font-weight: 800;
+  gap: 10px;
+}
+.mark {
+  font: italic 900 25px/36px Arial;
+  text-align: center;
+  display: inline-block;
+  color: #132f2d;
+  background: #d9fa70;
+  width: 36px;
+  height: 36px;
+  border-radius: 13px 5px;
+}
+.motto {
+  font-size: clamp(32px, 4vw, 64px);
+  font-weight: 750;
+  margin-top: 15vh;
+}
+.accent {
+  color: #d9fa70;
+}
+.tag {
+  color: #daebe7;
+  font-size: 14px;
+}
+.access {
+  width: 380px;
+  max-width: 100%;
+}
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  color: #61837c;
+  font-weight: 700;
+}
+.headline {
+  font-size: 32px;
+  font-weight: 750;
+}
+.access .headline {
+  margin: 4px 0 21px;
+}
+.entry,
+.search {
+  height: 50px;
+  width: 100%;
+  border: 1px solid #d9e2db;
+  background: white;
+  border-radius: 11px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+.entry {
+  margin-top: 14px;
+}
+.link,
+.close,
+.exit,
+.navitem {
+  cursor: pointer;
+}
+.link {
+  text-align: center;
+  color: #12695f;
+  margin-top: 18px;
+  font-size: 14px;
+}
+.error {
+  color: #9c3e28;
+  background: #fff0e8;
+  padding: 12px;
+  margin-top: 12px;
+  border-radius: 10px;
+}
+.workspace {
+  align-items: stretch;
+}
+.side {
+  width: 212px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: #102f31;
+  color: white;
+  padding: 30px 20px;
+  flex-shrink: 0;
+}
+.identity,
+.exit {
+  color: #b5cbc6;
+  font-size: 13px;
+  padding: 16px 4px;
+}
+.navitem {
+  border-radius: 10px;
+  padding: 10px 15px;
+  margin: 4px 0;
+  color: #d3e3df;
+}
+.current {
+  background: #d9fa70;
+  color: #113d36;
+  font-weight: 750;
+}
+.content {
+  padding: 34px 4.5vw 90px;
+  width: 100%;
+  max-width: 1400px;
+  margin: auto;
+  min-width: 0;
+}
+.banner {
+  padding: 32px;
+  margin: 24px 0;
+}
+.banner .track {
+  right: -14%;
+  width: 56%;
+  height: 150%;
+}
+.banner .inner {
+  right: -23%;
+}
+.banner .eyebrow {
+  color: #cbf379;
+}
+.banner .ball {
+  width: 80px;
+  height: 80px;
+}
+.bannerText {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 6px 0;
+}
+.grid,
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr));
+  gap: 17px;
+}
+.metrics {
+  grid-template-columns: repeat(4, 1fr);
+  margin: 20px 0;
+}
+.card,
+.metric {
+  padding: 22px;
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #e4e9e2;
+  min-width: 0;
+  word-break: break-word;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.metric {
+  font-size: 23px;
+  font-weight: bold;
+}
+.search {
+  max-width: 480px;
+  margin: 20px 0;
+}
+.name {
+  font-size: 19px;
+  font-weight: 700;
+  margin: 12px 0 6px;
+  overflow-wrap: anywhere;
+}
+.badge {
+  color: #146254;
+  background: #ecf5ee;
+  font-size: 12px;
+  padding: 4px 11px;
+  border-radius: 8px;
+}
+.money {
+  font-size: 18px;
+  font-weight: 700;
+  color: #a14a26;
+}
+.description,
+.sub,
+.caption,
+.empty {
+  font-size: 14px;
+  color: #526968;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.description {
+  line-height: 1.85;
+  flex: 1;
+}
+.foot {
+  margin-top: 20px;
+}
+.empty {
+  padding: 64px 12px;
+  text-align: center;
+}
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #001d2466;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+.panel {
+  width: 460px;
+  max-width: 100%;
+  max-height: 88vh;
+  overflow: auto;
+  background: white;
+  border-radius: 22px;
+  padding: 24px;
+}
+.close {
+  font-size: 14px;
+  color: #396b63;
+}
+.field {
+  margin-top: 14px;
+}
+.field .entry {
+  margin-top: 4px;
+}
+.pick {
+  line-height: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.notice {
+  padding: 15px;
+  margin: 16px 0;
+  border-radius: 13px;
+  background: #eef5e2;
+  color: #2f5446;
+  white-space: pre-line;
+}
+@media (max-width: 760px) {
+  .signin,
+  .workspace {
+    display: block;
+  }
+  .signin {
+    padding: 0 0 44px;
+  }
+  .cover {
+    height: 195px;
+    width: 100%;
+    min-height: 0;
+    padding: 26px;
+    border-radius: 0 0 28px 28px;
+  }
+  .motto {
+    margin-top: 24px;
+  }
+  .access {
+    padding: 28px 22px;
+    margin: auto;
+  }
+  .side {
+    width: 100%;
+    height: auto;
+    padding: 16px;
+    position: relative;
+  }
+  .identity {
+    padding: 7px 0;
+  }
+  .exit {
+    position: absolute;
+    top: 8px;
+    right: 18px;
+  }
+  .nav {
+    display: flex;
+    overflow-x: auto;
+    gap: 6px;
+  }
+  .navitem {
+    flex-shrink: 0;
+    font-size: 14px;
+    padding: 7px 12px;
+  }
+  .content {
+    padding: 20px 16px 70px;
+  }
+  .headline {
+    font-size: 25px;
+  }
+  .banner {
+    padding: 22px;
+    margin: 16px 0;
+  }
+  .banner .ball {
+    width: 44px;
+    height: 44px;
+    bottom: 45%;
+    right: 9%;
+  }
+  .bannerText {
+    font-size: 22px;
+  }
+  .tag {
+    font-size: 12px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .metric {
+    font-size: 18px;
+    padding: 13px;
+  }
+  .choices {
+    gap: 5px;
+  }
+  .pill {
+    font-size: 12px;
+    padding: 7px 10px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .overlay {
+    padding: 10px;
+    align-items: flex-end;
+  }
+  .banner .track {
+    right: -36%;
+  }
+  .side,
+  .cover {
+    padding-top: calc(20px + var(--status-bar-height, 0px));
+  }
+  .exit {
+    top: calc(12px + var(--status-bar-height, 0px));
+  }
+  /* #ifdef MP-WEIXIN */
+  .exit {
+    top: calc(54px + var(--status-bar-height, 0px));
+  }
+  /* #endif */
+  .panel {
+    padding: 18px 18px 32px;
+  }
+}
+
+@media (max-width: 860px) {
+  .exit.security {
+    right: 94px;
+  }
+}
+.description,
+.name {
+  overflow-wrap: anywhere;
+}
+.panel {
+  overscroll-behavior: contain;
+}
+.grid .card .buttons {
+  flex-wrap: wrap;
+}
+
+.rights {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.rights .pill {
+  white-space: normal;
+  cursor: pointer;
+  line-height: 1.4;
+}
+.card {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,95 @@
+SportTutor V16.1   2026-12-26   Local regression and controlled load
+V16 archive SHA-256  AB03233FDBB7EC6A9C4C7A2FAA7D08365A46BEA657FCA8193B90E10D362F8ADF
+Final application SHA-256  3BFE5111DE4EC37C612372786DAFE171E6C87CA67CE4905D2DD903DE6C79C694
+Common load driver SHA-256  27a08e7f269aab89e0d88bde5cdc1239d076b27b9e7ec7e4826e928fff49f868
+
+[Build]
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.145 s -- in com.sporttutor.ops.ControlTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.043 s -- in com.sporttutor.trade.PricingTest
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+web build
+DONE  Build complete.
+student build
+DONE  Build complete.
+coach build
+DONE  Build complete.
+PASS H5 rebuilt assets byte-identical to 5 embedded files
+Non-static content diff after expanding project JARs [] entries 303
+
+[Final regression]
+client unit/integration
+ℹ tests 6
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 61.6708
+api unit/integration
+ℹ tests 36
+ℹ pass 36
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ duration_ms 87276.701
+  ok  1 tests\browser.spec.cjs:19:1 › 学员手机选课、试算、下单、支付、查看卡和退出 (1.6s)
+  ok  2 tests\browser.spec.cjs:45:1 › 管理后台全部菜单，添加校区和搜索 (2.4s)
+  ok  3 tests\browser.spec.cjs:63:1 › 教练移动端权限和成长页面 (743ms)
+  ok  4 tests\browser.spec.cjs:74:1 › 财务对账与登录失败分支 (684ms)
+  ok  5 tests\browser.spec.cjs:84:1 › 连续改填账号密码后立即提交，财务身份用最后一组值 (475ms)
+  ok  6 tests\browser.spec.cjs:108:1 › 学生提交训练与后台点评，跨角色核对结果 (2.1s)
+  ok  7 tests\browser.spec.cjs:165:1 › 费用更正保留原记录，刷新后冲销不可重复 (1.1s)
+  ok  8 tests\browser.spec.cjs:182:1 › 学员粘贴预检，重复行不提交 (1.3s)
+  ok  9 tests\browser.spec.cjs:200:1 › 新建只读模板、委派财务登录和菜单裁剪 (1.8s)
+  ok 10 tests\browser.spec.cjs:239:1 › 家庭共享缺省为摘要，后台材料显式查阅 (1.6s)
+  ok 11 tests\browser.spec.cjs:258:1 › 家庭注销前检查、重新登录和撤回 (2.4s)
+  ok 12 tests\browser.spec.cjs:285:1 › 主管理员确认注销，需要显式输入确认语，结果可追溯 (6.1s)
+  12 passed (23.7s)
+First candidate had one failure switching from invalid credentials to finance. Reproduced stale input in a fast resubmit, corrected the form and added a deterministic regression. No backend changes.
+PASS interactive comparison 15 minutes, ten metrics, timeline, chart click, mobile width 持续压测对比.html
+PASS interactive comparison 15 minutes, ten metrics, timeline, chart click, mobile width 持续压测最终复验.html
+PASS 240 queued events drained, newest 50 private + public notices match reference, no foreign items
+PASS missing inbox restored and replay deduplicated, 240 source events matched exactly once
+PASS two JVMs shared MySQL + Redis: 32 children in one family, one slot, 1 booked, 31 conflicts, 12 payment retries, 1 cash row; burst wall time 157.6 ms
+PASS only one matching notice in recipient inbox
+PASS broker down: command committed with durable failure and retry
+PASS broker restored: notice arrived
+PASS manual replay: one inbox row
+PASS Redis unavailable: protected request rejected with 503
+PASS Redis recovered: login and read authorized
+PASS protected field and version markers, contact / caution / photo / private venue counts 8 / 8 / 16 / 23.
+PASS application rejected mismatched privacy key
+PASS non-root read-only container, no local payment simulation, health and authenticated dashboard
+PASS Prometheus authenticated scrape of six business metrics and validation of six rules
+PASS unauthorized request denied, Prometheus firing delivered via Alertmanager after 503 retry
+PASS authenticated QA scrape restored, matching resolved webhook delivered
+PASS deletion ledger for 8 closed accounts, no forbidden data after isolated restore
+PASS recovered QA schema, orders, passes, accounts, entries, net cash and image counts in 8.1s.
+PASS 8080 parent login, navigation, logout
+PASS 8080 coach login, navigation, logout
+PASS 8080 admin login, navigation, logout
+PASS 8080 finance login, navigation, logout
+
+[Serial load runs 120 families, 900 s, 350 ms think time, pool size 12]
+baseline  1CFA9329030D18A886EA1D138A0F34FBD17D4A2A1FCA77AC9AF5997B6260899F
+{"elapsed":901.37,"requests":266592,"rps":295.76,"errors":0,"rateLimited":0,"p50":25.8,"p95":79,"p99":1143.5,"max":3042}
+{"peakPending":50,"meanPending":5.1072,"meanAcquireMs":9.0591,"meanHoldMs":11.5173,"timeouts":0,"dbRowWaits":22618,"dbRowWaitMs":64131,"pendingEvents":53309,"eventAgeSec":732}
+{"orders":66648,"paid":22249,"closed":44399,"passes":22249,"cash":22249,"net":28923700.0,"mismatch":0}
+PASS orders and pass counts 66648 22249 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 66648	22249	44399	22249	22249	28923700.00
+tuned  FF8897069F2E91EBFD73EBF430FCC3BD118E17E698B450BB261BE7AEE538B2FA
+{"elapsed":901.51,"requests":272116,"rps":301.85,"errors":0,"rateLimited":0,"p50":25.4,"p95":68.2,"p99":742.9,"max":3326.7}
+{"peakPending":50,"meanPending":3.7074,"meanAcquireMs":7.5605,"meanHoldMs":11.4959,"timeouts":0,"dbRowWaits":852,"dbRowWaitMs":7836,"pendingEvents":65,"eventAgeSec":0}
+{"orders":68029,"paid":22688,"closed":45341,"passes":22688,"cash":22688,"net":29494400.0,"mismatch":0}
+PASS orders and pass counts 68029 22688 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 68029	22688	45341	22688	22688	29494400.00
+final  3BFE5111DE4EC37C612372786DAFE171E6C87CA67CE4905D2DD903DE6C79C694
+{"elapsed":901.51,"requests":275036,"rps":305.08,"errors":0,"rateLimited":0,"p50":25.3,"p95":65,"p99":488.3,"max":2250.5}
+{"peakPending":49,"meanPending":3.2115,"meanAcquireMs":6.8322,"meanHoldMs":10.8617,"timeouts":0,"dbRowWaits":833,"dbRowWaitMs":4703,"pendingEvents":98,"eventAgeSec":1}
+{"orders":68759,"paid":22938,"closed":45821,"passes":22938,"cash":22938,"net":29819400.0,"mismatch":0}
+PASS orders and pass counts 68759 22938 0
+PASS checked each order against paid amount, owner and card, inconsistencies: 0
+PASS SQL orders, paid, closed, passes, cash rows, net CNY: 68759	22938	45821	22938	22938	29819400.00
+The final run also sampled MySQL file I/O with a dedicated read-only connection. See final/io-summary.json.

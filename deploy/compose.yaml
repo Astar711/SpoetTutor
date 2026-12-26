@@ -1,0 +1,60 @@
+name: sporttutor-dev
+services:
+  redis:
+    image: redis:8-alpine@sha256:21090af93f8324db2f0f0f4f38a7c60369d47d917e000c3423d89d2ae2883537
+    ports: ["127.0.0.1:${ST_REDIS_PORT:-16379}:6379"]
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  rabbit:
+    image: rabbitmq:4-alpine@sha256:7238c0fb55d0f18f338b675113e8d09222a2bf9749cd3bccc74e88a8fae99151
+    hostname: sporttutor-mq
+    ports: ["127.0.0.1:${ST_MQ_PORT:-15673}:5672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: sport
+      RABBITMQ_DEFAULT_PASS: ${SPORT_MQ_PASSWORD:?Set SPORT_MQ_PASSWORD via deploy/local.ps1}
+    volumes:
+      - mq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+  mysql:
+    # Local Docker Desktop shared-disk profile. Re-measure on other storage.
+    command: ["--innodb-io-capacity=${ST_MYSQL_IO_CAPACITY:-200}", "--innodb-io-capacity-max=${ST_MYSQL_IO_CAPACITY_MAX:-400}"]
+    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    ports:
+      - "127.0.0.1:${ST_DB_PORT:-3306}:3306"
+    environment:
+      MYSQL_DATABASE: sporttutor
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root
+      MYSQL_USER: st_migrate
+      MYSQL_PASSWORD_FILE: /run/secrets/db_migrate
+    secrets:
+      - db_root
+      - db_migrate
+      - db_app
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init-app.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$(cat /run/secrets/db_app) mysql --protocol=TCP -h127.0.0.1 -ust_app sporttutor -e 'SELECT 1' >/dev/null"]
+      interval: 5s
+      timeout: 4s
+      retries: 18
+      start_period: 30s
+volumes:
+  mq_data:
+  mysql_data:
+secrets:
+  db_root:
+    file: ./.secrets/admin/root
+  db_migrate:
+    file: ./.secrets/local/spring.flyway.password
+  db_app:
+    file: ./.secrets/local/spring.datasource.password

@@ -1,0 +1,50 @@
+# 本地凭据、环境覆盖和数据库备份
+.secrets/
+.env
+.env.*
+!.env.example
+!/frontend/.env.student
+!/frontend/.env.coach
+*.local.properties
+*.local.yml
+*.local.yaml
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.sql.gz
+*.sql.bak
+*.dump
+/deploy/application-prod.yml
+
+# 运行日志、历史交付件、原始压测和诊断输出
+/logs/
+/artifacts/
+/验证记录/
+*.log
+*.log.*
+*.pid
+*.hprof
+*.jfr
+*.zip
+/SportTutor-*.sha256
+
+# 构建与测试。保留 Maven Wrapper、Flyway 迁移和前端锁文件
+target/
+node_modules/
+dist/
+reports/
+test-results/
+playwright-report/
+coverage/
+__pycache__/
+*.py[cod]
+
+# 开发工具和操作系统
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+project.private.config.json

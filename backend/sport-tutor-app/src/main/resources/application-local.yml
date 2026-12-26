@@ -1,0 +1,15 @@
+spring:
+  rabbitmq:
+    port: 15673
+    username: sport
+  data:
+    redis:
+      port: 16379
+  config:
+    import: "configtree:${SPORTTUTOR_SECRETS:../../deploy/.secrets/local/}"
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/sporttutor?sslMode=REQUIRED&connectionTimeZone=Asia/Shanghai
+    username: st_app
+  flyway:
+    user: st_migrate
+    url: ${spring.datasource.url}

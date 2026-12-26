@@ -1,0 +1,54 @@
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  tomcat:
+    threads:
+      max: 60
+  error:
+    include-message: never
+spring:
+  task:
+    scheduling:
+      pool:
+        size: 4
+  datasource:
+    hikari:
+      connection-init-sql: "SET time_zone = '+08:00'"
+      maximum-pool-size: 12
+      connection-timeout: 4000
+      data-source-properties:
+        useLocalSessionState: true
+        cachePrepStmts: true
+        prepStmtCacheSize: 160
+        prepStmtCacheSqlLimit: 2048
+  rabbitmq:
+    connection-timeout: 3s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 8
+        default-requeue-rejected: false
+  data:
+    redis:
+      timeout: 2s
+  jackson:
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,149 @@
+{
+  "timestamp": "2026-12-26T04:32:10.693Z",
+  "target": "127.0.0.1:18084 isolated",
+  "setupLimits": 1,
+  "node": "v24.16.0",
+  "profile": {
+    "seconds": 360,
+    "thinkMs": 350,
+    "stages": [
+      100
+    ]
+  },
+  "stages": [
+    {
+      "workers": 100,
+      "elapsed": 361.52,
+      "rps": 258.36,
+      "requests": 93400,
+      "errors": 0,
+      "rateLimited": 0,
+      "p50": 26.1,
+      "p95": 82.2,
+      "p99": 188.3,
+      "max": 939.8,
+      "endpoints": {
+        "dashboard": {
+          "requests": 23350,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 40,
+          "p95": 104.1,
+          "p99": 231.5,
+          "max": 939.8
+        },
+        "catalog": {
+          "requests": 23350,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 4.9,
+          "p95": 23.9,
+          "p99": 78.9,
+          "max": 312.6
+        },
+        "commands/order": {
+          "requests": 23350,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 24.7,
+          "p95": 86.1,
+          "p99": 195.8,
+          "max": 574.9
+        },
+        "commands/pay": {
+          "requests": 7800,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 30.4,
+          "p95": 95.4,
+          "p99": 177.6,
+          "max": 393
+        },
+        "commands/cancel": {
+          "requests": 15550,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 25.6,
+          "p95": 84.2,
+          "p99": 203.4,
+          "max": 635.3
+        }
+      },
+      "pool": {
+        "probes": 176,
+        "size": 12,
+        "activePeak": 12,
+        "pendingPeak": 37
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "requests": 15559,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 25.9,
+          "p95": 68.7,
+          "p99": 156.6,
+          "max": 346.5
+        },
+        {
+          "minute": 2,
+          "requests": 15883,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 23.8,
+          "p95": 48.7,
+          "p99": 77.9,
+          "max": 229.3
+        },
+        {
+          "minute": 3,
+          "requests": 15332,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 27.3,
+          "p95": 117,
+          "p99": 234.3,
+          "max": 412.3
+        },
+        {
+          "minute": 4,
+          "requests": 15746,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 25.1,
+          "p95": 60.9,
+          "p99": 129.6,
+          "max": 358.1
+        },
+        {
+          "minute": 5,
+          "requests": 15626,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 25.5,
+          "p95": 73.9,
+          "p99": 148.5,
+          "max": 423.1
+        },
+        {
+          "minute": 6,
+          "requests": 15254,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 31.2,
+          "p95": 123.7,
+          "p99": 327.8,
+          "max": 939.8
+        }
+      ],
+      "observedAt": "2026-12-26T04:38:12.738Z"
+    }
+  ],
+  "invariants": {
+    "checked": 23350,
+    "issued": 7800,
+    "violations": 0
+  },
+  "passed": true
+}

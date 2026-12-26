@@ -1,0 +1,189 @@
+{
+  "timestamp": "2026-12-26T04:44:59.065Z",
+  "target": "127.0.0.1:18084 isolated",
+  "setupLimits": 3,
+  "node": "v24.16.0",
+  "profile": {
+    "seconds": 600,
+    "thinkMs": 350,
+    "stages": [
+      120
+    ]
+  },
+  "stages": [
+    {
+      "workers": 120,
+      "elapsed": 601.46,
+      "rps": 284.8,
+      "requests": 171296,
+      "errors": 0,
+      "rateLimited": 0,
+      "p50": 31.9,
+      "p95": 232.4,
+      "p99": 680.7,
+      "max": 2845,
+      "endpoints": {
+        "dashboard": {
+          "requests": 42824,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 47.9,
+          "p95": 274.6,
+          "p99": 692.2,
+          "max": 2490.5
+        },
+        "catalog": {
+          "requests": 42824,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 6.1,
+          "p95": 111.9,
+          "p99": 464.6,
+          "max": 2168.9
+        },
+        "commands/order": {
+          "requests": 42824,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 29.5,
+          "p95": 252.3,
+          "p99": 840.1,
+          "max": 2845
+        },
+        "commands/pay": {
+          "requests": 14293,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 34.5,
+          "p95": 279.7,
+          "p99": 608.9,
+          "max": 2251.4
+        },
+        "commands/cancel": {
+          "requests": 28531,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 30.3,
+          "p95": 255.3,
+          "p99": 811.6,
+          "max": 2789.2
+        }
+      },
+      "pool": {
+        "probes": 289,
+        "size": 12,
+        "activePeak": 12,
+        "pendingPeak": 50
+      },
+      "windows": [
+        {
+          "minute": 1,
+          "requests": 18319,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 27.7,
+          "p95": 114.5,
+          "p99": 214.6,
+          "max": 473.7
+        },
+        {
+          "minute": 2,
+          "requests": 18557,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 28.3,
+          "p95": 89.2,
+          "p99": 182.9,
+          "max": 536.9
+        },
+        {
+          "minute": 3,
+          "requests": 17236,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 35.1,
+          "p95": 251.1,
+          "p99": 431.8,
+          "max": 732.4
+        },
+        {
+          "minute": 4,
+          "requests": 16665,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 45.2,
+          "p95": 280.5,
+          "p99": 379.1,
+          "max": 690.6
+        },
+        {
+          "minute": 5,
+          "requests": 14958,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 78.4,
+          "p95": 411.5,
+          "p99": 615.2,
+          "max": 1016.1
+        },
+        {
+          "minute": 6,
+          "requests": 16323,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 46.7,
+          "p95": 315.6,
+          "p99": 680.2,
+          "max": 1617.9
+        },
+        {
+          "minute": 7,
+          "requests": 12531,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 35.5,
+          "p95": 1499.4,
+          "p99": 2020.3,
+          "max": 2845
+        },
+        {
+          "minute": 8,
+          "requests": 18915,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 24.4,
+          "p95": 61.7,
+          "p99": 93.7,
+          "max": 414.4
+        },
+        {
+          "minute": 9,
+          "requests": 19004,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 23.8,
+          "p95": 56.9,
+          "p99": 83.5,
+          "max": 176.5
+        },
+        {
+          "minute": 10,
+          "requests": 18788,
+          "errors": 0,
+          "rateLimited": 0,
+          "p50": 28.5,
+          "p95": 85.9,
+          "p99": 137.9,
+          "max": 221.1
+        }
+      ],
+      "observedAt": "2026-12-26T04:55:01.521Z"
+    }
+  ],
+  "invariants": {
+    "checked": 42824,
+    "issued": 14293,
+    "violations": 0
+  },
+  "passed": true
+}

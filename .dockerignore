@@ -1,0 +1,5 @@
+**
+!backend/
+!backend/sport-tutor-app/
+!backend/sport-tutor-app/target/
+!backend/sport-tutor-app/target/sport-tutor-app-0.1.0-SNAPSHOT.jar

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SportTutor · 分层持续压测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f7;color:#192e42;font:15px/1.55 system-ui,sans-serif}main{max-width:1110px;margin:auto;padding:34px 3%}
+h1{font-size:clamp(25px,4vw,36px);margin:4px 0 10px}h2{font-size:19px;margin:0 0 10px}
+header{font-weight:700;letter-spacing:1.5px;color:#007363}p{margin:8px 0 16px;color:#51697e}
+section{background:white;padding:20px;border:1px solid #d7e0e7;border-radius:16px;margin:16px 0}
+button{cursor:pointer;font:inherit;border-radius:8px;border:1px solid #a7b5c0;background:#fff;color:#324c62;padding:6px 11px}
+button[aria-pressed=true]{background:#0e3b50;color:white}button:hover{border-color:#007363}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.metric{margin:14px 0 0}
+canvas{display:block;width:100%;height:66px;cursor:crosshair;background:#f6f9fb;border-radius:4px;margin:2px 0}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.summary div{background:#fff;border:1px solid #d7e0e7;border-radius:12px;padding:14px}
+strong{font-size:23px;color:#007363;display:block}small{font-size:13px;color:#546b7d}
+output{font-weight:700;font-variant-numeric:tabular-nums}input{width:100%;accent-color:#126956}
+table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}th,td{text-align:right;padding:7px 4px;border-bottom:1px solid #e1e8ed}
+th:first-child,td:first-child{text-align:left}details{overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}
+@media(max-width:700px){main{padding:16px 3%}section{padding:12px}.summary{grid-template-columns:1fr 1fr}strong{font-size:20px}table,button{font-size:13px}h2{font-size:17px}.row{gap:6px}}
+</style>
+<main>
+<header>SPORTTUTOR　 /　V16.1</header>
+<h1>请求变慢时，数据库在等什么？</h1>
+<p>同一交付 JAR · 120 个家庭 · 每轮 15 分钟 · 连接池 12 · 每步间隔 350 ms。两轮只改变 InnoDB 后台 I/O 容量参数。上方数字取整轮，曲线只显示各层均有数据的时段。</p>
+<div class="summary" id="cards"></div>
+<section>
+<h2>沿同一秒查看各层等待</h2>
+<div class="row"><button id="before">原配置</button><button id="after">调整刷页后</button>
+<button id="slow">定位最慢提交</button><button id="tail">定位最慢请求秒</button></div>
+<p>选择一轮，点击曲线或拖动滑块。每行从零开始独立缩放，右侧为当前窗口读数。切换版本时默认定位该轮平均提交最慢的窗口。</p>
+<div id="curves"></div>
+<input id="tick" type="range" aria-label="时间窗口">
+<div class="row" style="justify-content:space-between"><small id="start"></small><output id="moment"></output><small id="end"></small></div>
+<p id="detail"></p>
+<small>每个点覆盖约一秒。同步探针每 250 毫秒向各自临时文件改写 4 KiB，曲线取该秒最大耗时。连接池约 2 秒采样一次，空白表示没有落入该秒的样本。线程排队时间只统计 InnoDB 专用日志刷盘线程。</small>
+</section>
+<section><h2>整轮与分层采样对比</h2>
+<table><thead><tr><th>指标</th><th>原配置</th><th>调整后</th></tr></thead><tbody id="results"></tbody></table>
+<p>Windows 盘写入量来自整个物理盘，包含其他进程。页数按数据库采样期增量除以整轮订单数估算。日志同步、虚拟化与磁盘排队的时间会重叠，不能直接相加或相减。</p>
+<details><summary>复验指纹</summary><p id="hash"></p></details></section>
+</main>
+<script>
+const runs=/*DATA*/[]
+const $=id=>document.getElementById(id)
+const n=v=>v==null?'无采样':v.toLocaleString('zh-CN',{maximumFractionDigits:2})
+const pairs=[['p95','整轮 P95','ms'],['p99','整轮 P99','ms'],['meanAcquireMs','平均借用等待','ms'],['rps','每秒请求','次']]
+const more=[['requests','业务请求'],['worstMinute','最慢分钟 P95','ms'],['secondsOver1s','秒窗口 P95 超 1 秒','个'],['max','最慢请求','ms'],['meanHoldMs','平均持有','ms'],['meanPending','平均等待线程'],['peakPending','最高等待线程'],['poolTimeouts','连接超时'],['orders','核验订单'],['errors','请求错误'],['meanCommitMs','平均 COMMIT','ms'],['slowCommits','平均提交 ≥20 ms 窗口'],['pagesPerOrder','折算每单刷页'],['hostWrittenMiB','整盘采样写入','MiB'],['checkpointMaxMB','最大检查点距离','MiB'],['bufferWaits','等待空闲缓冲页'],['dirtyEnd','采样末脏页数']]
+$('cards').innerHTML=pairs.map(([k,l,u])=>'<div>'+l+'<strong>'+n(runs[1].metrics[k])+' <small>'+u+'</small></strong><small>原配置 '+n(runs[0].metrics[k])+'</small></div>').join('')
+$('results').innerHTML=pairs.concat(more).map(([k,l,u])=>'<tr><td>'+l+(u?' · '+u:'')+'</td>'+runs.map(v=>'<td>'+n(v.metrics[k])+'</td>').join('')+'</tr>').join('')
+$('hash').textContent='JAR SHA-256 '+runs[0].binary+'　加压驱动 SHA-256 '+runs[0].driver
+const charts=[[1,'请求 P95','ms','#a84a21'],[2,'MySQL 平均提交','ms','#956021'],[4,'Windows 原生同步','ms','#166650'],[5,'Docker 独立卷同步','ms','#364da0'],[8,'MySQL 容器 I/O 停顿占比','%','#40688e'],[10,'日志线程等 CPU','ms','#634593']]
+let rows
+function render(){
+ const i=+$('tick').value,row=rows[i]
+ $('moment').textContent='第 '+n(row[0])+' 秒附近'
+ $('detail').textContent='物理盘读延迟峰值 '+n(row[14])+' ms　写延迟峰值 '+n(row[6])+' ms　虚拟盘平均 flush '+n(row[7])+' ms　平均借连接 '+(row[3]==null?'无采样':n(row[3])+' ms')+'　刷页 '+n(row[11])
+ charts.forEach(([k,l,u,color])=>{
+  const c=$('c'+k),d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight
+  c.width=w*d;c.height=h*d
+  const ctx=c.getContext('2d');ctx.scale(d,d)
+  const peak=Math.max(...rows.map(r=>r[k]||0))||1
+  const step=(w-2)/(rows.length-1)
+  ctx.fillStyle=color
+  rows.forEach((r,j)=>{if(r[k]!=null){let y=Math.max(1,(h-5)*r[k]/peak);ctx.fillRect(1+j*step,h-y,Math.max(1,step),y)}})
+  ctx.fillStyle='#172030';ctx.fillRect(i*step,0,2,h)
+  $('v'+k).textContent=n(row[k])+(row[k]==null?'':' '+u)+'　峰值 '+n(peak)
+ })
+}
+function jump(k){$('tick').value=rows.reduce((a,r,i)=>(r[k]||0)>rows[a][k]?i:a,0);render()}
+function select(idx){
+ rows=runs[idx].rows
+ $('before').setAttribute('aria-pressed',idx===0);$('after').setAttribute('aria-pressed',idx===1)
+ $('tick').max=rows.length-1;$('start').textContent=n(rows[0][0])+' s';$('end').textContent=n(rows.at(-1)[0])+' s'
+ jump(2)
+}
+$('curves').innerHTML=charts.map(([k,l])=>'<div class="row metric" style="justify-content:space-between"><b>'+l+'</b><small id="v'+k+'"></small></div><canvas aria-label="'+l+'" id="c'+k+'"></canvas>').join('')
+for(const c of document.querySelectorAll('canvas'))c.onclick=e=>{$('tick').value=Math.round((rows.length-1)*e.offsetX/c.clientWidth);render()}
+$('tick').oninput=render;$('before').onclick=()=>select(0);$('after').onclick=()=>select(1)
+$('slow').onclick=()=>jump(2);$('tail').onclick=()=>jump(1)
+window.onresize=render
+select(0)
+</script></html>

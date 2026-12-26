@@ -1,0 +1,31 @@
+# Copy outside Git as application-prod.yml or use environment variables.
+sport:
+  privacy:
+    key: ${SPORT_PRIVACY_KEY}
+    version: ${SPORT_PRIVACY_VERSION:1}
+    previous: ${SPORT_PRIVACY_PREVIOUS:}
+  metrics:
+    token: ${SPORT_METRICS_TOKEN}
+spring:
+  datasource:
+    url: ${SPORT_DB_URL}
+    username: st_app
+    password: ${SPORT_DB_PASSWORD}
+  flyway:
+    enabled: false
+  data:
+    redis:
+      host: ${SPORT_REDIS_HOST}
+      port: ${SPORT_REDIS_PORT}
+      password: ${SPORT_REDIS_PASSWORD}
+      ssl:
+        enabled: true
+  rabbitmq:
+    host: ${SPORT_RABBIT_HOST}
+    username: ${SPORT_RABBIT_USER}
+    password: ${SPORT_RABBIT_PASSWORD}
+    port: 5671
+    ssl:
+      enabled: true
+server:
+  forward-headers-strategy: framework

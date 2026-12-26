@@ -1,0 +1,360 @@
+{
+  "config": [
+    "1",
+    "1",
+    "0",
+    "0",
+    "104857600",
+    "10000",
+    "20000",
+    "O_DIRECT",
+    "134217728",
+    "1"
+  ],
+  "hostWrittenMiB": 40398.7213,
+  "hostSamples": 3564,
+  "volumeSamples": 3563,
+  "dbSeconds": 889.547,
+  "pagesWritten": 985144.0,
+  "dirtyBegin": 808.0,
+  "dirtyEnd": 1511.0,
+  "dirtyMax": 1829.0,
+  "checkpointEndMB": 2.5943,
+  "checkpointMaxMB": 7.8714,
+  "slowHostWrite": 23,
+  "vmFlushCount": 738494.0,
+  "vmWriteCount": 2288712.0,
+  "schedRuntimeSeconds": 890.2495,
+  "device": "8:48",
+  "windows": 888,
+  "first": 2.188,
+  "last": 892.149,
+  "throttleUs": 0.0,
+  "memoryPressureUs": 0.0,
+  "bufferWaits": 0.0,
+  "vhdGrowthBytes": 0.0,
+  "peak": {
+    "second": 614.555,
+    "end": 615.556,
+    "commits": 143,
+    "commitMs": 38.396,
+    "p95Ms": 282.004,
+    "poolMs": 72.1064,
+    "pending": 0,
+    "hostSyncMs": 1.3617,
+    "volumeSyncMs": 86.4972,
+    "winWriteMs": 43.7443,
+    "winReadMs": 41.7343,
+    "winQueue": 75.9472,
+    "winMB": 70.3003,
+    "hostLateMs": 9.985,
+    "volumeLateMs": 0.127,
+    "vmFlushes": 287.0,
+    "vmFlushMs": 3.7003,
+    "vmWriteMs": 24.5445,
+    "ioPressurePct": 8.2565,
+    "cpuPressurePct": 0.4233,
+    "flushRunMs": 1.2133,
+    "writerRunMs": 1.5556,
+    "activeSync": 3,
+    "samples": 5,
+    "committing": 13.0,
+    "mutexWaitMs": 385.069,
+    "pagesFlushed": 1682.0,
+    "checkpointMB": 3.7939
+  },
+  "normal": {
+    "windows": 853,
+    "over1s": 0,
+    "hostOver20": 1,
+    "volumeOver20": 1,
+    "logSyncHits": 1863,
+    "samples": 4189,
+    "hostSyncMs": {
+      "median": 0.5784,
+      "p95": 2.178,
+      "mean": 1.0627,
+      "peak": 153.8223
+    },
+    "volumeSyncMs": {
+      "median": 2.715,
+      "p95": 6.9345,
+      "mean": 3.3062,
+      "peak": 21.2456
+    },
+    "winWriteMs": {
+      "median": 0.0866,
+      "p95": 0.2474,
+      "mean": 0.1111,
+      "peak": 5.5709
+    },
+    "winReadMs": {
+      "median": 0.2155,
+      "p95": 3.7307,
+      "mean": 0.8742,
+      "peak": 64.9627
+    },
+    "winQueue": {
+      "median": 0.5803,
+      "p95": 1.6925,
+      "mean": 0.7758,
+      "peak": 44.7526
+    },
+    "vmFlushMs": {
+      "median": 0.4196,
+      "p95": 0.4734,
+      "mean": 0.4211,
+      "peak": 0.6837
+    },
+    "vmWriteMs": {
+      "median": 0.5431,
+      "p95": 0.7327,
+      "mean": 0.5639,
+      "peak": 2.5091
+    },
+    "cpuPressurePct": {
+      "median": 0.4965,
+      "p95": 1.2937,
+      "mean": 0.6357,
+      "peak": 4.8913
+    },
+    "ioPressurePct": {
+      "median": 2.518,
+      "p95": 3.2266,
+      "mean": 2.5271,
+      "peak": 6.3226
+    },
+    "flushRunMs": {
+      "median": 1.7446,
+      "p95": 15.3714,
+      "mean": 4.3354,
+      "peak": 77.2099
+    },
+    "writerRunMs": {
+      "median": 1.0593,
+      "p95": 10.1594,
+      "mean": 2.7099,
+      "peak": 39.7185
+    },
+    "mutexWaitMs": {
+      "median": 88.835,
+      "p95": 123.201,
+      "mean": 91.1668,
+      "peak": 238.996
+    },
+    "pagesFlushed": {
+      "median": 1204.0,
+      "p95": 1451.0,
+      "mean": 1139.2649,
+      "peak": 2783.0
+    },
+    "checkpointMB": {
+      "median": 4.41,
+      "p95": 6.2681,
+      "mean": 4.4269,
+      "peak": 7.8714
+    },
+    "poolMs": {
+      "median": 2.2229,
+      "p95": 6.3515,
+      "mean": 2.9725,
+      "peak": 35.1697
+    }
+  },
+  "moderate": {
+    "windows": 19,
+    "over1s": 0,
+    "hostOver20": 4,
+    "volumeOver20": 16,
+    "logSyncHits": 65,
+    "samples": 93,
+    "hostSyncMs": {
+      "median": 1.3214,
+      "p95": 86.6955,
+      "mean": 13.7666,
+      "peak": 86.6955
+    },
+    "volumeSyncMs": {
+      "median": 58.102,
+      "p95": 96.1788,
+      "mean": 57.8144,
+      "peak": 96.1788
+    },
+    "winWriteMs": {
+      "median": 12.939,
+      "p95": 32.6143,
+      "mean": 12.1475,
+      "peak": 32.6143
+    },
+    "winReadMs": {
+      "median": 0.0,
+      "p95": 179.5164,
+      "mean": 16.6862,
+      "peak": 179.5164
+    },
+    "winQueue": {
+      "median": 28.8047,
+      "p95": 151.0024,
+      "mean": 35.4231,
+      "peak": 151.0024
+    },
+    "vmFlushMs": {
+      "median": 1.5216,
+      "p95": 3.2923,
+      "mean": 1.5857,
+      "peak": 3.2923
+    },
+    "vmWriteMs": {
+      "median": 6.6588,
+      "p95": 14.9289,
+      "mean": 6.1903,
+      "peak": 14.9289
+    },
+    "cpuPressurePct": {
+      "median": 0.4334,
+      "p95": 0.9053,
+      "mean": 0.4671,
+      "peak": 0.9053
+    },
+    "ioPressurePct": {
+      "median": 17.0188,
+      "p95": 24.1773,
+      "mean": 13.8819,
+      "peak": 24.1773
+    },
+    "flushRunMs": {
+      "median": 1.4168,
+      "p95": 8.1822,
+      "mean": 2.383,
+      "peak": 8.1822
+    },
+    "writerRunMs": {
+      "median": 0.6057,
+      "p95": 4.521,
+      "mean": 1.6326,
+      "peak": 4.521
+    },
+    "mutexWaitMs": {
+      "median": 428.16,
+      "p95": 570.078,
+      "mean": 405.2345,
+      "peak": 570.078
+    },
+    "pagesFlushed": {
+      "median": 849.0,
+      "p95": 1466.0,
+      "mean": 803.9474,
+      "peak": 1466.0
+    },
+    "checkpointMB": {
+      "median": 4.0505,
+      "p95": 6.2508,
+      "mean": 4.039,
+      "peak": 6.2508
+    },
+    "poolMs": {
+      "median": 35.1507,
+      "p95": 44.8155,
+      "mean": 28.1456,
+      "peak": 44.8155
+    }
+  },
+  "slow": {
+    "windows": 16,
+    "over1s": 0,
+    "hostOver20": 8,
+    "volumeOver20": 16,
+    "logSyncHits": 59,
+    "samples": 80,
+    "hostSyncMs": {
+      "median": 3.46,
+      "p95": 94.3258,
+      "mean": 30.4295,
+      "peak": 94.3258
+    },
+    "volumeSyncMs": {
+      "median": 80.4743,
+      "p95": 94.6452,
+      "mean": 72.652,
+      "peak": 94.6452
+    },
+    "winWriteMs": {
+      "median": 19.5073,
+      "p95": 43.7443,
+      "mean": 18.7453,
+      "peak": 43.7443
+    },
+    "winReadMs": {
+      "median": 3.3227,
+      "p95": 69.3922,
+      "mean": 15.8321,
+      "peak": 69.3922
+    },
+    "winQueue": {
+      "median": 40.2576,
+      "p95": 110.8492,
+      "mean": 44.3021,
+      "peak": 110.8492
+    },
+    "vmFlushMs": {
+      "median": 2.3557,
+      "p95": 3.7638,
+      "mean": 2.5626,
+      "peak": 3.7638
+    },
+    "vmWriteMs": {
+      "median": 11.0238,
+      "p95": 24.5445,
+      "mean": 10.5034,
+      "peak": 24.5445
+    },
+    "cpuPressurePct": {
+      "median": 0.3516,
+      "p95": 0.5191,
+      "mean": 0.3817,
+      "peak": 0.5191
+    },
+    "ioPressurePct": {
+      "median": 15.482,
+      "p95": 26.4412,
+      "mean": 16.3005,
+      "peak": 26.4412
+    },
+    "flushRunMs": {
+      "median": 0.6831,
+      "p95": 2.3101,
+      "mean": 0.9804,
+      "peak": 2.3101
+    },
+    "writerRunMs": {
+      "median": 0.6349,
+      "p95": 3.8845,
+      "mean": 0.9246,
+      "peak": 3.8845
+    },
+    "mutexWaitMs": {
+      "median": 511.581,
+      "p95": 952.137,
+      "mean": 499.0725,
+      "peak": 952.137
+    },
+    "pagesFlushed": {
+      "median": 970.0,
+      "p95": 1682.0,
+      "mean": 1011.0,
+      "peak": 1682.0
+    },
+    "checkpointMB": {
+      "median": 3.5726,
+      "p95": 5.2787,
+      "mean": 3.8377,
+      "peak": 5.2787
+    },
+    "poolMs": {
+      "median": 56.8197,
+      "p95": 77.7851,
+      "mean": 57.2208,
+      "peak": 77.7851
+    }
+  }
+}

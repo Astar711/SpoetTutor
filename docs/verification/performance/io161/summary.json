@@ -1,0 +1,86 @@
+{
+  "requests": [
+    280992,
+    282700
+  ],
+  "errors": [
+    0,
+    0
+  ],
+  "rps": [
+    311.7,
+    313.58
+  ],
+  "p95": [
+    74.7,
+    65.1
+  ],
+  "p99": [
+    194.5,
+    136.3
+  ],
+  "max": [
+    804.9,
+    527.8
+  ],
+  "worstMinute": [
+    244.1,
+    142.6
+  ],
+  "secondsOver1s": [
+    0,
+    0
+  ],
+  "orders": [
+    70248,
+    70675
+  ],
+  "meanCommitMs": [
+    3.0462,
+    3.61
+  ],
+  "meanAcquireMs": [
+    4.1525,
+    3.2068
+  ],
+  "meanHoldMs": [
+    11.0759,
+    10.7638
+  ],
+  "meanPending": [
+    2.8023,
+    2.1572
+  ],
+  "peakPending": [
+    47,
+    49
+  ],
+  "poolTimeouts": [
+    0,
+    0
+  ],
+  "slowCommits": [
+    16,
+    18
+  ],
+  "pagesPerOrder": [
+    14.02,
+    0.92
+  ],
+  "hostWrittenMiB": [
+    40399,
+    11687
+  ],
+  "checkpointMaxMB": [
+    7.8714,
+    27.0863
+  ],
+  "bufferWaits": [
+    0.0,
+    0.0
+  ],
+  "dirtyEnd": [
+    1511.0,
+    3834.0
+  ]
+}
