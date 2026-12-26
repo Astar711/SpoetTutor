@@ -4,6 +4,8 @@
 
 第一次运行可从[本地开发与测试](./operations/本地开发与测试.md)开始。判断一项功能是否已经可用，先看[交付与验证](./project/交付与验证.md)和[业务与技术差距核对](./project/业务与技术差距核对.md)。设计文档中包含尚未实施的功能。
 
+[V26 版本归档与复验](./verification/V26验证.md) · [资源到运营的技术复盘](./learning/体育家教技术学习笔记.md#module22) · [面试 151～163](./learning/技术讨论与模拟面试.md#interview22)
+
 ## 业务设计
 
 | 场景 | 阅读顺序 |
@@ -26,7 +28,11 @@
 
 ## 验收资料
 
-[最新回归](./verification/V16.2验证.txt) · [历次验证](./verification/) · [四种身份截图](./verification/screenshots/) · [压测汇总](./verification/performance/) · [分层时间线](./verification/performance/io161/index.html)
+[V21 财务与薪酬](./project/V21财务与薪酬接口.md) · [V21 对账和故障实验](./verification/V21验证.md) · [财务技术笔记](./learning/体育家教技术学习笔记.md#finance21a) · [财务模拟面试](./learning/技术讨论与模拟面试.md#interview21)
+
+[V20 教学履约与成长档案](./project/V20教学履约与成长档案接口.md) · [V20 回归和万条历史实验](./verification/V20验证.md) · [教学技术笔记](./learning/体育家教技术学习笔记.md#teach20a) · [教学模拟面试](./learning/技术讨论与模拟面试.md#interview20)
+
+[V19 课时卡与权益](./project/V19课时卡与权益接口.md) · [V19 万卡查询与核销回滚](./verification/V19验证.md) · [V18 预约与课表接口](./project/V18预约与课表接口.md) · [V18 回归与十万课次](./verification/V18验证.md) · [V17 订单与退款接口](./project/V17订单接口.md) · [V17 回归与百万订单](./verification/V17验证.md) · [V16.2 历史回归](./verification/V16.2验证.txt) · [历次验证](./verification/) · [四种身份截图](./verification/screenshots/) · [压测汇总](./verification/performance/) · [分层时间线](./verification/performance/io161/index.html)
 
 HTML 原型和交互图请在克隆后用浏览器打开。原型使用浏览器本地模拟数据。离线图表读取已归档的实验结果。
 

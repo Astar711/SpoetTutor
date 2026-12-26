@@ -1,0 +1,5 @@
+present done fulfilled served earnings batches notifications audits
+2	0	0	0.00	0	0	0	0
+0	2	2	280.00	2	1	2	1
+state frozen used served USE-count earnings notifications
+ABSENT	0	1	130.00	1	0	1

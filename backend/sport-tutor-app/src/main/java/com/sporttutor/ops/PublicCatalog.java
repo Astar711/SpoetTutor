@@ -1,6 +1,7 @@
 package com.sporttutor.ops;
 
 import com.sporttutor.core.*;
+import com.sporttutor.trade.api.CourseCatalog;
 import java.time.Duration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -12,12 +13,12 @@ import tools.jackson.databind.ObjectMapper;
 public class PublicCatalog {
   public record Changed() {}
 
-  private final Store db;
+  private final CourseCatalog courses;
   private final StringRedisTemplate redis;
   private final ObjectMapper json;
 
-  public PublicCatalog(Store db, StringRedisTemplate redis, ObjectMapper json) {
-    this.db = db;
+  public PublicCatalog(CourseCatalog courses, StringRedisTemplate redis, ObjectMapper json) {
+    this.courses = courses;
     this.redis = redis;
     this.json = json;
   }
@@ -28,11 +29,7 @@ public class PublicCatalog {
     String key = "st:public:products:v1";
     String snapshot = redis.opsForValue().get(key);
     if (snapshot != null) return snapshot;
-    snapshot =
-        json.writeValueAsString(
-            db.rows(
-                "select id,name,kind,sport,price,duration,units from course_product where active=1"
-                    + " order by id desc limit 100"));
+    snapshot = json.writeValueAsString(courses.published());
     redis.opsForValue().set(key, snapshot, Duration.ofSeconds(45));
     return snapshot;
   }

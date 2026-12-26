@@ -6,7 +6,7 @@
 
 单仓库、Maven 多模块、模块化单体。M0 使用 JDK 21、Maven Wrapper 3.3.4 固定 Maven 3.9.16、Spring Boot 4.1.4、Spring MVC、MyBatis-Plus Boot 4 Starter 3.5.19、MySQL 8.4.13 和 Flyway。Boot 父 POM 统一管理兼容依赖，Wrapper 校验发行包 SHA-256。Spring Security 7 和 Redis 在 M1 引入，RabbitMQ 按场景引入，Spring Modulith 后续评估。
 
-本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching 共七个子模块。课程、财务与运营部分功能在 app 内。环境复测见 [README](./README.md)。
+本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching、finance 共八个子模块。课程与运营部分功能在 app 内。环境复测见 [README](./README.md)。
 
 **本轮落地范围**　以下按长期目标维护。当前统一使用 frontend/src 的 Vue 和 uni-app 实现三端。后台用严格同站 Cookie 与 Redis 不透明会话，移动端用 Bearer，Spring Security 负责鉴权。业务写入以 READ COMMITTED 为主，MySQL 默认 RR。校区使用 Mapper，交易用 JdbcTemplate。课酬随完课同一事务写入，RabbitMQ 仅异步投递站内信。实际接口、测试、方案差异和待验证能力见 [交付与验证](./docs/project/交付与验证.md)。
 
@@ -37,6 +37,64 @@
 - **简单用例**采用三层。例如 `resource/internal/venue` 下设 controller、service、mapper，按需配置 request、response、entity、converter。Controller 处理协议，Service 管理用例，Mapper 访问数据。
 - **复杂用例**采用轻量级 DDD。例如 `trade/internal/refund` 下按 interfaces（HTTP）、application（命令、查询、事务）、domain（模型、策略、仓储接口、事件）、infrastructure（仓储实现、PO、Mapper）分层。只读列表可由查询服务直接返回授权后的投影。
 - 模块内应用服务负责本模块用例，app 编排跨模块用例。领域规则不依赖 HTTP 和 MyBatis。简单操作不强制创建聚合、仓储或 Service 接口。
+
+### V17 订单试点的实际边界
+
+- V17 阶段维持七模块单体和一个 MySQL 数据源，V21 新增财务模块。HTTP 适配在 app/order。交易模块 api 暴露 OrderQueries、Checkout、TradeFacade 和 OrderLedger，内部按 order、payment、refund 拆分。订单定价与状态迁移独立测试。预约库存经 BookingInventory 协作，姓名按授权通过 StudentDirectory 批量读取。现存跨表 SQL、通用 Fields 和兼容命令仍需逐模块收口。
+- 新列表使用授权投影和 ID 游标。新首页显式关闭订单退款聚合，旧入口继续兼容。提交按 [V17 订单契约](./docs/project/V17订单接口.md)进行。试算只读，写事务经独立 CommandExecutor 统一处理授权、幂等、审计与结果。付款、关单和退款锁定订单后校验来源状态。前端金额仅作为用户确认额。
+- [ArchUnit 规则](./backend/sport-tutor-app/src/test/java/com/sporttutor/order/OrderArchitectureTest.java)进入 Maven 验证，约束交易内部依赖、领域层和 HTTP 入口。不能据此推断所有模块表访问已隔离。后续按业务模块推进，学习资料保留更细的技术阶段。
+
+### V18 预约与课表的实际边界
+
+[预约接口](./docs/project/V18预约与课表接口.md)按权限过滤后分页。课次和预约以开课时间与记录 ID、候补以创建时间与 ID 确定顺序。首页可关闭原有预约快照，兼容列表不得作为操作资格依据。改期候选分批检查冲突，继续游标允许伴随空页，展示成功不保留名额。
+
+跨模块只依赖 [booking.api](./backend/sport-tutor-booking/src/main/java/com/sporttutor/booking/api)。读侧 Timetable 返回投影，写侧 Schedule 分派命令，交易与后台作业使用 BookingInventory。所有新旧写路由经 CommandExecutor，写服务加入已有事务。容量与时间冲突算法只依赖 JDK。[架构约束](./backend/sport-tutor-app/src/test/java/com/sporttutor/calendar/BookingArchitectureTest.java)不覆盖跨表 SQL，预约仍读交易与会员表。
+
+维护与排课使用同一资源行串行化，读取维护区间之前先拿锁。共享场地按左闭右开区间计算峰值。个人改期核对原课次并按编号升序锁定涉及课次。公开私教候补在课次锁内分配新序号，数据库唯一约束限制每课次至多一条 OFFER。到期与开课时间另行检查。旧数据序号为零并保留原有顺序。
+
+### V19 课时卡与权益的实际边界
+
+交易模块内由 [PassLedger](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/passbook/PassLedger.java)统一变更次数和记录流水。教学通过 PassRedemption 核销并取得权益价值。发卡、用卡、关单和退款的余额变更必须参加调用方事务。购卡订单与卡都需要加锁时先锁购卡订单。可用次数等于总次数扣除已用、冻结、已退和退款预占，同一冻结只能解冻或核销一次。部分退款以申请编号区分，不允许以购卡订单替代。
+
+[课时卡契约](./docs/project/V19课时卡与权益接口.md)覆盖按家庭授权的卡片、适用卡、流水和延期。新首页关闭卡聚合，选卡只作提示，正式下单复核。新旧延期入口共享命令执行器和卡锁。延期与次数流水分开保留。历史快照缺失时保持空值。预约、财务、注销和提醒仍有跨表读取。
+
+### V20 教学履约与成长档案
+
+[教学模块](./docs/project/V20教学履约与成长档案接口.md)对外提供 TeachingCommands、TeachingQueries。兼容写入和新接口共用命令事务。出勤批量操作先按编号锁定订单，再锁课次并复核教练、名单及明细。完课或缺勤、课时核销、履约金额、适用课酬、通知事件和成功审计同事务。按课次、按人和按比例的收入来源键分别绑定课次或条目，复用来源保留首次入账。任务提交须验证主家庭，只有 OPEN 可绑定一次 TRAIN，只有 SUBMITTED 可点评。
+
+成长对比按学员、项目、单位、标准和可见历史取前值。共享授权分别约束当前记录、历史值与图片，不扩展到作业。新首页关闭教学聚合。列表用编号游标，标准用年度与编号联合游标。V20 迁移只增加索引。课酬写入、隐私和注销仍有跨表协作。
+
+### V21 财务与薪酬
+
+[财务模块](./docs/project/V21财务与薪酬接口.md)依赖 common，向教学、交易和应用层提供 EarningsLedger、RateHistory、FinanceCommands、FinanceQueries。课酬及提成冲回加入原命令事务，财务表写入由 finance 负责。自动入账共享锁、开单与人工调整排他锁都作用于同一教练行。先教练再月账单，首开或重算冻结底薪和明细范围。按教练及月份唯一出账，异议重算保留账单号，核对与发放验证状态和版本。版本事件随主表提交，旧账单仅导入可证明的数据。已发放后以新增明细处理差额。
+
+收支、薪酬、导出分别授权，教练限本人账单和明细。新端关闭财务首页聚合，汇总差异数独立计算。现金、未消费权益、履约额和教练成本分开呈现。发放只登记线下结果，未自动转账。V21 统一记账须先排空旧写入实例。
+
+### V22～V26 管理接口通则
+
+HTTP 适配位于 [app/admin](./backend/sport-tutor-app/src/main/java/com/sporttutor/admin)，以下路径均相对 /api/v1。新写接口接收有类型的请求，路径决定目标，沿用 Commands 和 CommandExecutor 的操作授权、幂等、审计与 READ COMMITTED 事务。旧接口 /commands/{op} 保留，跨入口复用请求键要求字段与类型规范化后一致。旧客户端省略版本不能检测状态绕回。所有实例升级前应排空旧写流量，避免旧写入不递增版本。
+
+管理列表以 q、cursor、limit 查询，响应为 items 和 next。编号按十进制字符串传输。目录分页仅用于列表，表单仍依赖首页候选集。V22、V23、V24、V26 有 Flyway 迁移，V25 复用账号与任职版本列。
+
+### V22 教练、校区与场地资源
+
+资源写入经 ResourceCommands 参加命令事务，教练入职与费率快照同事务。资源启停与排课共用资源行锁，资质与通勤收紧前复查未履约课次。新端以目标状态和 revision 更新，旧端无两字段时保留翻转。/resources 下按校区和权限分页，includeResources=false 仅保留选择所需资料。
+
+### V23 课程产品与定价
+
+CourseCatalog 统一发布、调价、上下架、公开摘要与后台列表。/courses 的调价需原价、版本和依据，状态与价格共享版本。仅产品变更触发提交后缓存失效。旧调价接口保留仅比原价的兼容路径，成交快照与产品展示分离。
+
+### V24 营销发放与库存
+
+Promotions 提供活动、券、早鸟和管理命令。注册通过 WelcomeCoupons 同事务参与，自动与手动发券共用条件扣减、唯一占用和回滚规则。管理版本只覆盖启停。/promotions 分页先限制家庭和权限，includeMarketing=false 保留结算选择所用券和早鸟。
+
+### V25 账号、任职与会话撤销
+
+StaffAdministration 统一账号、任职和模板。/staff/accounts 只对主管理员开放。账号启停和撤销会话校验账号版本，模板修改提升相关任职版本，旧端无版本按现状校验。开通任职和教练资料由同一命令事务编排。
+
+### V26 运营工单、消息与回复历史
+
+运营写入由 Operations 处理，/support 工单和消息按权限与所有者分页。分派核实接收人有效任职和处理权限，答复、状态、跟进及通知事件同事务。工单更新按 revision 检查，关闭后不再受理。includeSupport=false 关闭旧工单、跟进和通知聚合。管理页默认 20 条，最多 50 条，游标取末条主键，逐页重验权限。
 
 ## 3. 编码与交付
 

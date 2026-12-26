@@ -5,7 +5,7 @@ import static com.sporttutor.core.Fault.*;
 import com.sporttutor.core.*;
 import com.sporttutor.member.Accounts;
 import com.sporttutor.resource.api.Campuses;
-import com.sporttutor.teaching.Teaching;
+import com.sporttutor.teaching.api.TeachingQueries;
 import jakarta.servlet.http.*;
 import java.util.*;
 import org.springframework.http.*;
@@ -18,22 +18,22 @@ import org.springframework.web.multipart.MultipartFile;
 public class Api {
   private final Store db;
   private final com.sporttutor.ops.Privacy privacy;
-  private final com.sporttutor.trade.Trade trade;
+  private final com.sporttutor.trade.api.TradeFacade trade;
   private final Accounts accounts;
   private final java.util.concurrent.Semaphore decoders = new java.util.concurrent.Semaphore(2);
   private final Commands commands;
   private final Dashboard dashboard;
-  private final Teaching teaching;
+  private final TeachingQueries teaching;
   private final Campuses campuses;
 
   public Api(
       Store db,
       com.sporttutor.ops.Privacy privacy,
-      com.sporttutor.trade.Trade trade,
+      com.sporttutor.trade.api.TradeFacade trade,
       Accounts accounts,
       Commands commands,
       Dashboard dashboard,
-      Teaching teaching,
+      TeachingQueries teaching,
       Campuses campuses) {
     this.db = db;
     this.privacy = privacy;
@@ -99,8 +99,16 @@ public class Api {
   }
 
   @GetMapping("/dashboard")
-  Object data(@AuthenticationPrincipal Actor a) {
-    return dashboard.view(a);
+  Object data(@AuthenticationPrincipal Actor a,
+      @RequestParam(defaultValue = "true") boolean includeTrade,
+      @RequestParam(defaultValue = "true") boolean includeBooking,
+      @RequestParam(defaultValue = "true") boolean includePasses,
+      @RequestParam(defaultValue = "true") boolean includeTeaching,
+      @RequestParam(defaultValue = "true") boolean includeFinance,
+      @RequestParam(defaultValue = "true") boolean includeResources,
+      @RequestParam(defaultValue = "true") boolean includeMarketing,
+      @RequestParam(defaultValue = "true") boolean includeSupport) {
+    return dashboard.view(a, includeTrade, includeBooking, includePasses, includeTeaching, includeFinance, includeResources, includeMarketing, includeSupport);
   }
 
   @PostMapping("/bind")
@@ -157,9 +165,7 @@ public class Api {
     accounts.limit("media:" + a.uid(), 8);
     if (!decoders.tryAcquire()) throw new Fault(429, "图片处理繁忙");
     try {
-      var r = db.one("select child,author from teaching_record where id=?", id);
-      allow(a.uid() == r.id("author"));
-      teaching.access(a, r.id("child"));
+      long child = teaching.photoOwner(a, id);
       try (var stream = file.getInputStream();
           var input = javax.imageio.ImageIO.createImageInputStream(stream)) {
         var readers = javax.imageio.ImageIO.getImageReaders(input);
@@ -174,7 +180,7 @@ public class Api {
           var out = new java.io.ByteArrayOutputStream();
           javax.imageio.ImageIO.write(reader.read(0), "png", out);
           valid(out.size() < 8000000, "请压缩图片");
-          privacy.attach(a, r.id("child"), id, privacy.photo(true, id, out.toByteArray()));
+          privacy.attach(a, child, id, privacy.photo(true, id, out.toByteArray()));
         } finally {
           reader.dispose();
         }
@@ -190,17 +196,8 @@ public class Api {
   @GetMapping("/photos/{id}")
   ResponseEntity<byte[]> photo(@AuthenticationPrincipal Actor a, @PathVariable long id) {
     a.demand("photoRead");
-    var r = db.one("select child from teaching_record where id=? and photo is not null", id);
-    if (!a.is("STUDENT")
-        || db.count(
-                "select count(*) from member_guardian g join teaching_record t on t.child=g.child"
-                    + " where t.id=? and g.guardian=? and g.allow_media=1 and "
-                    + com.sporttutor.ops.Privacy.VISIBLE,
-                id,
-                a.uid())
-            == 0) teaching.access(a, r.id("child"));
     accounts.limit("photo:" + a.uid(), 50);
-    byte[] raw = db.photo(id);
+    byte[] raw = teaching.photo(a, id);
     if (raw == null) throw new Fault(404, "照片不存在");
     byte[] bytes = privacy.photo(false, id, raw);
     privacy.audit(a, "photoRead", id);

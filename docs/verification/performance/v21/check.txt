@@ -1,0 +1,5 @@
+state revision proof paid-events audits command-results
+CONFIRMED	2	0	0	0	0
+PAID	3	1	1	1	1
+net-promotion current-reversals refunded paid-extra event-count
+65.00	2	650.00	10230.00	3

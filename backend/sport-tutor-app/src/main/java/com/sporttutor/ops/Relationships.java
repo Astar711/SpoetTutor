@@ -27,33 +27,6 @@ public class Relationships {
   }
 
   public long apply(Actor a, String op, Fields f) {
-    if (op.equals("accountState") || op.equals("revoke")) {
-      a.require("ADMIN");
-      long uid = f.id();
-      allow(
-          uid != a.uid()
-              && db.count(
-                      "select count(*) from member_role where uid=? and kind='ADMIN' and policy_id"
-                          + " is null",
-                      uid)
-                  == 0);
-      f.text("reason", 170);
-      if (op.equals("revoke")) db.one("select id from member_account where id=? for update", uid);
-      else {
-        int enabled = f.range("enabled", 0, 1);
-        check(
-            db.run(
-                    "update member_account set enabled=? where id=? and lifecycle='ACTIVE' and"
-                        + " enabled<>?",
-                    enabled,
-                    uid,
-                    enabled)
-                == 1,
-            "账号状态已变化");
-      }
-      db.run("update member_account set revision=revision+1 where id=?", uid);
-      return uid;
-    }
     if (op.equals("editChild")) {
       db.child(a, f.id());
       check(

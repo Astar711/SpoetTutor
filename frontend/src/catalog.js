@@ -45,7 +45,11 @@ export function cards(d, tab) {
     });
   }
   const toggle = (row, target) =>
-    admin && ["toggle", +row.active ? "停用" : "启用", { target }];
+    admin && [
+      "toggle",
+      +row.active ? "停用" : "启用",
+      { target, revision: row.revision, active: 1 - Number(row.active) },
+    ];
   const today = new Date();
   function offerLabel(id) {
     const o = d.offers?.find(
@@ -59,7 +63,7 @@ export function cards(d, tab) {
     return o ? "\n早鸟教学价 " + yuan(o.price) + " · 下单时选择" : "";
   }
   if (tab === "选课" || tab === "排课") {
-    for (const s of d.slots) {
+    for (const s of d.slots || []) {
       const p = d.products.find((x) => x.id === s.product);
       const root = s.id === s.series_id;
       if (family && (!root || !p || new Date(s.starts) <= today)) continue;
@@ -110,7 +114,9 @@ export function cards(d, tab) {
         !family && ["reschedule", "整节改期"],
       );
     }
-    for (const p of d.products.filter((x) => x.kind === "PACK" && +x.active)) {
+    for (const p of (d.packOptions || []).filter(
+      (x) => x.kind === "PACK" && +x.active,
+    )) {
       add(
         p,
         "课时包",
@@ -164,7 +170,7 @@ export function cards(d, tab) {
         admin && d.catalog && ["emergency", "查阅紧急资料"],
       );
   else if (tab === "课表")
-    for (const x of d.entries) {
+    for (const x of d.entries || []) {
       const booked = x.state === "BOOKED",
         fixed = x.kind === "CLASS",
         staff = admin || coach;
@@ -239,11 +245,11 @@ export function cards(d, tab) {
       add(
         x,
         labels[x.state],
-        x.title,
+        x.title + " · " + x.student,
         x.reason +
           (x.attended ? " · 已核销 " + x.attended + " 节" : "") +
           " · 订单 #" +
-          x.order_id +
+          x.code +
           " · " +
           day(x.created_at) +
           (x.proof ? "\n退款凭证 " + x.proof : "") +
@@ -257,26 +263,6 @@ export function cards(d, tab) {
         !family &&
           x.state === "REQUEST" && ["decide", "确认退款", { approve: 1 }],
         !family && x.state === "REQUEST" && ["decide", "驳回", { approve: 0 }],
-      );
-  else if (tab === "课时卡")
-    for (const x of d.passes)
-      add(
-        x,
-        x.student,
-        x.title,
-        teacher(x.coach) +
-          " · 已用 " +
-          x.used +
-          " · 冻结 " +
-          x.frozen +
-          " · 待退 " +
-          x.reserved +
-          " · 已退 " +
-          x.returned +
-          "\n有效期至 " +
-          day(x.expires),
-        "余 " + x.available + " 次",
-        family && +x.available && ["extend", "申请延期"],
       );
   else if (tab === "场地") {
     for (const x of d.campuses) add(x, "校区", x.name, x.address);
@@ -340,10 +326,10 @@ export function cards(d, tab) {
           " 小时取消",
         yuan(x.price),
         toggle(x, "product"),
-        ["price", "调价", { before: x.price }],
+        ["price", "调价", { before: x.price, revision: x.revision }],
       );
   else if (tab === "排班")
-    for (const x of d.shifts)
+    for (const x of d.shifts || [])
       add(
         x,
         "工作时段",
@@ -369,30 +355,25 @@ export function cards(d, tab) {
         x.id !== d.me.id && [
           "accountState",
           +x.enabled ? "禁用账号" : "恢复账号",
-          { enabled: 1 - Number(x.enabled) },
+          { enabled: 1 - Number(x.enabled), revision: x.revision },
         ],
-        x.id !== d.me.id && ["revoke", "退出所有设备"],
+        x.id !== d.me.id && [
+          "revoke",
+          "退出所有设备",
+          { revision: x.revision },
+        ],
       );
   else if (tab === "成长")
     for (const x of d.records) {
-      const previous =
-        x.kind === "TEST" &&
-        d.records.find(
-          (t) =>
-            t.kind === "TEST" &&
-            x.child === t.child &&
-            x.title === t.title &&
-            x.unit === t.unit &&
-            +t.id < +x.id,
-        );
-      const spec = d.standards.find((t) => t.id === x.standard_id);
+      const previous = x.previous_result != null;
+      const spec = x.standard_id && x.target != null ? x : null;
       const gap = spec
         ? Math.max(
             0,
             (x.result - spec.target) * (spec.direction === "LOW" ? 1 : -1),
           )
         : 0;
-      const delta = previous ? (x.result - previous.result).toFixed(2) : null;
+      const delta = previous ? (x.result - x.previous_result).toFixed(2) : null;
       add(
         x,
         labels[x.kind],
@@ -419,7 +400,7 @@ export function cards(d, tab) {
         +x.has_photo && ["photo", "查看图片"],
         +x.has_photo &&
           family &&
-          d.children.some((c) => c.id === x.child) && [
+          (d.children || []).some((c) => c.id === x.child) && [
             "deletePhoto",
             "删除照片",
           ],
@@ -450,12 +431,13 @@ export function cards(d, tab) {
         admin && [
           "pauseCampaign",
           +x.active ? "暂停发放" : "恢复发放",
-          { active: 1 - Number(x.active) },
+          { active: 1 - Number(x.active), revision: x.revision },
         ],
         x.mode === "MANUAL" &&
           +x.active &&
           +x.remaining > 0 &&
-          (admin || !d.coupons.some((t) => t.campaign === x.id)) && [
+          (admin ||
+            (!+x.claimed && !d.coupons.some((t) => t.campaign === x.id))) && [
             "claim",
             admin ? "定向发放" : "领取",
           ],
@@ -468,7 +450,7 @@ export function cards(d, tab) {
         "家庭 #" + x.owner + " · " + day(x.expires) + " 到期",
       );
   } else if (tab === "结算") {
-    if (coach)
+    if (coach && !d.hideInvite)
       add(
         {},
         "推荐报名",
@@ -480,18 +462,42 @@ export function cards(d, tab) {
       add(
         x,
         x.state === "PAID" ? "已发放" : labels[x.state],
-        x.period + " · " + teacher(x.coach),
-        "底薪 " + yuan(x.base) + " · " + (x.note || "等待确认"),
+        x.period + " · " + (x.teacher || teacher(x.coach)),
+        "底薪 " +
+          yuan(x.base) +
+          " · 版本 " +
+          x.revision +
+          (x.note ? " · " + x.note : ""),
         yuan(x.total),
-        x.state === "OPEN" && coach && ["confirmBill", "核对"],
-        x.state === "CONFIRMED" && !coach && ["payBill", "登记发放"],
+        x.state === "OPEN" &&
+          coach && ["confirmBill", "核对", { revision: x.revision }],
+        x.state === "DISPUTED" &&
+          !coach && [
+            "bill",
+            "重算账单",
+            { coach: x.coach, period: x.period, revision: x.revision },
+          ],
+        x.state === "CONFIRMED" &&
+          !coach && ["payBill", "登记发放", { revision: x.revision }],
       );
     for (const x of (d.lines || []).filter((x) => x.coach))
       add(
         x,
         x.period,
         x.memo,
-        teacher(x.coach) + " · " + x.source,
+        teacher(x.coach) +
+          " · " +
+          x.source +
+          (x.campus ? " · " + campus(x.campus) : "") +
+          (x.rate == null
+            ? ""
+            : "\n" +
+              (x.pay_mode === "REVERSAL"
+                ? "退后基数 " + yuan(x.basis) + " · 原比例 " + x.rate + "%"
+                : x.pay_mode === "PERCENT"
+                  ? "基数 " + yuan(x.basis) + " × " + x.rate + "%"
+                  : (x.pay_mode === "PERSON" ? "按人 " : "按节 ") +
+                    yuan(x.rate))),
         yuan(x.amount),
       );
   } else if (tab === "收支") {
@@ -504,7 +510,13 @@ export function cards(d, tab) {
         yuan(x.net),
       );
     for (const x of d.reconciliation)
-      add(x, "差异", x.code, "应收 " + yuan(x.expected), yuan(x.actual));
+      add(
+        x,
+        "差异",
+        x.code,
+        "应收 " + yuan(x.expected),
+        x.actual == null ? "未入账" : yuan(x.actual),
+      );
     for (const x of (d.lines || []).filter((x) => !x.coach))
       add(
         x,
@@ -544,16 +556,27 @@ export function cards(d, tab) {
         x.body,
         day(x.created_at) +
           " · " +
-          (d.followups
+          ((d.followups || [])
             .filter((f) => f.ticket === x.id)
             .map((f) => f.note)
             .join("\n") ||
             x.reply ||
             "待回复"),
         "",
-        admin && x.state !== "CLOSED" && ["assignTicket", "分派"],
-        admin && x.state !== "CLOSED" && ["reply", "回复"],
-        admin && x.state === "REPLIED" && ["closeTicket", "关闭工单"],
+        admin &&
+          x.state !== "CLOSED" && [
+            "assignTicket",
+            "分派",
+            { revision: x.revision },
+          ],
+        admin &&
+          x.state !== "CLOSED" && ["reply", "回复", { revision: x.revision }],
+        admin &&
+          x.state === "REPLIED" && [
+            "closeTicket",
+            "关闭工单",
+            { revision: x.revision },
+          ],
       );
   else if (tab === "审计")
     for (const x of d.audit)
@@ -564,7 +587,9 @@ export function cards(d, tab) {
         day(x.created_at) + " · " + x.trace + " · " + (x.reason || ""),
       );
   else if (tab === "总览") {
-    for (const x of d.slots.filter((x) => new Date(x.ends) > today).slice(0, 6))
+    for (const x of (d.slots || [])
+      .filter((x) => new Date(x.ends) > today)
+      .slice(0, 6))
       add(
         x,
         day(x.starts),
@@ -619,17 +644,18 @@ export function cards(d, tab) {
       );
   }
   if (tab === "候补")
-    for (const x of d.watches)
+    for (const x of d.watches || [])
       add(
         x,
-        { WAIT: "排队中", OFFER: "请到选课页下单" }[x.state] || labels[x.state],
+        { WAIT: "排队中", OFFER: "轮到你了" }[x.state] || labels[x.state],
         x.student + " · " + x.name,
         day(x.starts) + (x.expires ? " · 截止 " + day(x.expires) : ""),
         "",
+        x.state === "OFFER" && ["watchOrder", "确认预约"],
         ["WAIT", "OFFER"].includes(x.state) && ["unwatch", "放弃候补"],
       );
   if (tab === "排班")
-    for (const x of d.blocks)
+    for (const x of d.blocks || [])
       add(
         x,
         x.kind === "COACH" ? "休假" : "维护",
@@ -730,13 +756,14 @@ export function cards(d, tab) {
   }
   if (tab === "收支") {
     const l = d.liability;
-    add(
-      {},
-      "未核销课时",
-      "未消费权益金额",
-      "可用 " + l.available + " · 冻结 " + l.frozen + " · 待退 " + l.reserved,
-      yuan(l.outstanding),
-    );
+    if (l)
+      add(
+        {},
+        "未核销课时",
+        "未消费权益金额",
+        "可用 " + l.available + " · 冻结 " + l.frozen + " · 待退 " + l.reserved,
+        yuan(l.outstanding),
+      );
     for (const x of d.earned)
       add(
         x,
@@ -914,30 +941,7 @@ export function cards(d, tab) {
           new Date(x.ends) > today && [
             "pauseOffer",
             +x.active ? "暂停早鸟" : "恢复早鸟",
-            { active: 1 - Number(x.active) },
-          ],
-      );
-  if (tab === "课时卡")
-    for (const x of d.extensions || [])
-      add(
-        x,
-        { APPROVED: "延期通过", REQUEST: "延期待审", REJECTED: "延期驳回" }[
-          x.state
-        ],
-        "课时卡 #" + x.pass_id + " · " + x.days + " 天",
-        x.reason + "\n" + (x.decision_note || "") + " " + day(x.after_expiry),
-        "",
-        admin &&
-          x.state === "REQUEST" && [
-            "extendDecision",
-            "同意延期",
-            { decision: "APPROVED" },
-          ],
-        admin &&
-          x.state === "REQUEST" && [
-            "extendDecision",
-            "驳回延期",
-            { decision: "REJECTED" },
+            { active: 1 - Number(x.active), revision: x.revision },
           ],
       );
   return items;

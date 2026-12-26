@@ -1,6 +1,7 @@
 package com.sporttutor.ops;
 
 import com.sporttutor.core.*;
+import com.sporttutor.finance.api.FinanceQueries;
 import com.sporttutor.member.Accounts;
 import jakarta.annotation.PreDestroy;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 public class CashExport {
   private final Store db;
   private final Accounts accounts;
+  private final FinanceQueries finance;
   private final ExecutorService pool =
       new ThreadPoolExecutor(
           1,
@@ -24,7 +26,8 @@ public class CashExport {
           new ArrayBlockingQueue<>(4),
           new ThreadPoolExecutor.AbortPolicy());
 
-  public CashExport(Store db, Accounts accounts) {
+  public CashExport(Store db, Accounts accounts, FinanceQueries finance) {
+    this.finance = finance;
     this.db = db;
     this.accounts = accounts;
   }
@@ -50,9 +53,9 @@ public class CashExport {
         switch (type) {
           case "cash" ->
               new Report(
-                  "流水,交易号,渠道,金额,登记时间", "id,reference_id,channel,amount,created_at", "trade_cash");
+                  "流水,交易号,渠道,金额,登记时间", "id,reference_id,channel,amount,created_at", null);
           case "payroll" ->
-              new Report("账单,教练编号,月份,底薪,合计,状态", "id,coach,period,base,total,state", "finance_bill");
+              new Report("账单,教练编号,月份,底薪,合计,状态", "id,coach,period,base,total,state", null);
           case "orders" ->
               new Report(
                   "编号,订单号,产品编号,实付应付,已退,状态,创建时间",
@@ -71,8 +74,9 @@ public class CashExport {
       return CompletableFuture.supplyAsync(
           () -> {
             String scope = actor.is("CAMPUS") ? " and campus=" + actor.campus() : "";
-            var rows =
-                db.rows(
+            var rows = report.sql() == null
+                ? finance.export(actor, type.equals("payroll"), before == null ? Long.MAX_VALUE : before)
+                : db.rows(
                     "select "
                         + report.columns()
                         + " from "

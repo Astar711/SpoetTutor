@@ -1,7 +1,7 @@
 package com.sporttutor.ops;
 
 import com.sporttutor.core.*;
-import com.sporttutor.trade.Trade;
+import com.sporttutor.trade.api.TradeFacade;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionDefinition;
@@ -10,14 +10,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class Work {
   private final Store db;
-  private final com.sporttutor.booking.Schedule schedule;
-  private final Trade trade;
+  private final com.sporttutor.booking.api.BookingInventory schedule;
+  private final TradeFacade trade;
   private final TransactionTemplate tx;
 
   public Work(
       Store db,
-      Trade trade,
-      com.sporttutor.booking.Schedule schedule,
+      TradeFacade trade,
+      com.sporttutor.booking.api.BookingInventory schedule,
       org.springframework.transaction.PlatformTransactionManager manager) {
     this.db = db;
     this.schedule = schedule;
@@ -83,7 +83,7 @@ on duplicate key update id=ops_event.id
         "select id from trade_mock_channel m where not exists(select 1 from ops_incident i where"
             + " i.job=? and i.ref_id=m.id and (i.attempts>=6 or i.retry_at>now())) and"
             + " state='CAPTURED' and due<=now() order by due limit 50",
-        id -> trade.settle(id, null, null));
+        trade::recoverPayment);
   }
 
   @Scheduled(fixedDelay = 10000)

@@ -68,16 +68,18 @@ const product = async (options) =>
   ).id;
 const date = (offset = 0) =>
   new Date(Date.now() + 8 * 3600000 + offset).toISOString().slice(0, 19);
-const bookedDays = new Set(
-  (await view(admin)).slots.map((row) => row.starts.slice(0, 10)),
-);
+// The legacy list truncates at 600 rows. Find a free block even on a well-used QA volume.
 let baseDays = 200;
-while (
-  Array.from({ length: 165 }, (_, i) =>
-    date((baseDays + i) * 86400000).slice(0, 10),
-  ).some((d) => bookedDays.has(d))
-)
-  baseDays += 165;
+for (; baseDays < 50000; baseDays += 165) {
+  const from = date(baseDays * 86400000).slice(0, 10);
+  const to = date((baseDays + 164) * 86400000).slice(0, 10);
+  const probe = await call(
+    "booking/slots?limit=1&from=" + from + "&to=" + to,
+    null,
+    admin,
+  );
+  if (!probe.items.length) break;
+}
 assert.ok(baseDays < 50000, "No open QA calendar block");
 const start = (n = 0) =>
   date((baseDays + n) * 86400000).slice(0, 10) + "T12:00";
@@ -290,6 +292,16 @@ test("custom request, self supplied site and private matching", async () => {
     request_id: r.id,
   });
   assert.ok(!(await view(b.auth)).slots.some((x) => x.id === s));
+  const endpoint = "booking/slots?q=QA" + run + "&limit=100";
+  assert.ok(
+    !(await call(endpoint, null, b.auth)).items.some((x) => x.id === s),
+  );
+  const mine = (await call(endpoint, null, a.auth)).items.find(
+    (x) => x.id === s,
+  );
+  assert.ok(
+    mine?.place && !("protected_place" in mine) && !("requester" in mine),
+  );
   await order(b, one, s, {}, 403);
   const o = await order(a, one, s);
   await pay(a, o.id);
@@ -428,6 +440,109 @@ test("real check-in, feedback, payroll exactly once, media access, rebooking and
   }
   assert.fail("timeout refund or message missing");
 });
+test("V21 finance views, read boundaries, expense reversal and keyset history", async () => {
+  const slim = await call("dashboard?includeFinance=false", null, finance);
+  for (const field of [
+    "cash",
+    "lines",
+    "bills",
+    "rates",
+    "totals",
+    "months",
+    "channels",
+    "pending",
+    "differences",
+    "earned",
+    "liability",
+    "receipts",
+    "reconciliation",
+  ])
+    assert.ok(!(field in slim));
+  const path = "finance/";
+  const summary = await call(path + "summary", null, finance);
+  assert.equal(typeof summary.totals.net, "number");
+  assert.ok(summary.orderDifferences >= 0 && summary.channelDifferences >= 0);
+  for (const name of [
+    "expenses",
+    "cash",
+    "months",
+    "earned",
+    "rates",
+    "channels",
+    "pending",
+    "differences",
+    "reconciliation",
+    "receipts",
+    "earnings",
+    "bills",
+  ]) {
+    const first = await call(path + name + "?limit=1", null, finance);
+    assert.ok(Array.isArray(first.items) && first.items.length <= 1);
+    if (first.nextCursor) {
+      const second = await call(
+        path + name + "?limit=1&cursor=" + first.nextCursor,
+        null,
+        finance,
+      );
+      assert.notDeepEqual(first.items, second.items);
+    }
+    await call(path + name, null, a.auth, 403);
+    if (!["earnings", "bills"].includes(name))
+      await call(path + name, null, coach, 403);
+  }
+  for (const invalid of [
+    "bills?period=2026-13",
+    "bills?limit=101",
+    "expenses?cursor=0",
+    "earned?cursor=2026-01_x",
+    "cash?coach=1",
+    "earnings?state=PAID",
+  ])
+    await call(path + invalid, null, finance, 400);
+  await call(path + "summary", null, coach, 403);
+  const month = date().slice(0, 7),
+    memo = "equipment%_" + run;
+  const expense = {
+    period: month,
+    amount: "38.25",
+    memo,
+    category: "器材",
+    campus: "1",
+  };
+  const key = randomUUID();
+  const first = await call(path + "expenses", expense, finance, 200, key);
+  assert.equal((await cmd(finance, "expense", expense, 200, key)).id, first.id);
+  await call(path + "expenses", { ...expense, amount: "1" }, finance, 409, key);
+  await call(path + "expenses", { ...expense, amount: "0" }, finance, 400);
+  await call(
+    path + "expenses",
+    { ...expense, expense_day: "2099-01-31" },
+    finance,
+    400,
+  );
+  const reverse = path + "expenses/" + first.id + "/reversal";
+  const reversal = await call(reverse, { reason: memo }, finance);
+  await call(reverse, { reason: memo }, finance, 409);
+  await call(
+    path + "expenses/" + reversal.id + "/reversal",
+    { reason: "再次冲销" },
+    finance,
+    409,
+  );
+  const query =
+    path +
+    "expenses?limit=1&period=" +
+    month +
+    "&q=" +
+    encodeURIComponent(memo);
+  const page = await call(query, null, admin);
+  assert.equal(page.items[0].id, reversal.id);
+  assert.equal(page.items[0].amount, -38.25);
+  const before = await call(query + "&cursor=" + page.nextCursor, null, admin);
+  assert.equal(before.items[0].reversed_by, reversal.id);
+  assert.equal(before.items[0].amount, 38.25);
+  assert.equal(before.nextCursor, null);
+});
 test("monthly payroll dispute, adjustment and approval", async () => {
   const period = "2025-10";
   const id = (
@@ -447,6 +562,19 @@ test("monthly payroll dispute, adjustment and approval", async () => {
   ).id;
   const staff = await login("full" + run, "COACH");
   const bill = await cmd(finance, "bill", { coach: id, period });
+  const detail = "finance/bills/" + bill.id;
+  await call(detail, null, coach, 404);
+  await call(detail + "/lines", null, coach, 404);
+  await call("finance/bills?coach=" + id, null, coach, 403);
+  await call(detail + "/review", { revision: 1 }, coach, 403);
+  await call("finance/bills", { coach: id, period }, admin, 409);
+  await call(
+    "finance/adjustments",
+    { coach: id, period, amount: "1", memo: "封账" },
+    admin,
+    409,
+  );
+  assert.equal((await call(detail, null, staff)).bill.revision, 1);
   await cmd(staff, "confirmBill", { id: bill.id, note: "补差" });
   await cmd(finance, "adjust", {
     coach: id,
@@ -454,10 +582,54 @@ test("monthly payroll dispute, adjustment and approval", async () => {
     amount: 100,
     memo: "补差",
   });
-  await cmd(finance, "bill", { coach: id, period });
+  const rebuilt = await call(
+    "finance/bills",
+    { coach: id, period, revision: 2 },
+    finance,
+  );
+  assert.equal(rebuilt.id, bill.id);
+  assert.equal(
+    (await call(detail + "/lines?revision=1", null, staff)).items.length,
+    0,
+  );
+  const snapshot = await call(detail + "/lines?revision=3", null, staff);
+  assert.equal(snapshot.items.length, 1);
+  assert.equal(snapshot.items[0].amount, 100);
+  assert.ok(snapshot.items[0].operator_id);
+  await call(detail + "/review", { revision: 1 }, staff, 409);
+  await call(detail + "/review", {}, staff, 400);
+  await call(detail + "/payment", { revision: 3, note: "未核对" }, admin, 409);
   assert.equal((await view(staff)).bills[0].total, 4100);
-  await cmd(staff, "confirmBill", { id: bill.id });
-  await cmd(finance, "payBill", { id: bill.id, note: "QA" });
+  await call(detail + "/review", { revision: 3 }, staff);
+  const payKey = randomUUID(),
+    payment = { revision: "4", note: "QA" };
+  await call(detail + "/payment", payment, finance, 200, payKey);
+  await cmd(finance, "payBill", { id: bill.id, ...payment }, 200, payKey);
+  const final = await call(detail + "?limit=3", null, staff);
+  assert.equal(final.bill.state, "PAID");
+  assert.deepEqual(
+    final.events.items.map((x) => x.action),
+    ["PAID", "CONFIRMED", "REISSUE"],
+  );
+  const earlier = (
+    await call(
+      detail + "?limit=3&cursor=" + final.events.nextCursor,
+      null,
+      staff,
+    )
+  ).events;
+  assert.deepEqual(
+    earlier.items.map((x) => x.state),
+    ["DISPUTED", "OPEN"],
+  );
+  assert.equal(earlier.items[0].note, "补差");
+  assert.equal(earlier.items[0].total, 4000);
+  await call(
+    "finance/adjustments",
+    { coach: id, period, amount: "10", memo: "已付" },
+    admin,
+    409,
+  );
   await cmd(finance, "payBill", { id: bill.id, note: "QA" }, 409);
 });
 test("student check-in log, ticket, logout revokes token", async () => {
@@ -484,6 +656,23 @@ test("campus isolation, shift limits, price snapshot and hot catalog invalidatio
     name: "教务",
   });
   const staff = await login(site, "CAMPUS");
+  await call("resources/venues?campus=2", null, staff, 403);
+  assert.ok(
+    (await call("resources/venues", null, staff)).items.every(
+      (v) => String(v.campus) === "1",
+    ),
+  );
+  await call("resources/coaches", null, staff, 403);
+  assert.deepEqual(
+    (await call("resources/campuses", null, staff)).items.map((x) => x.id),
+    ["1"],
+  );
+  for (const endpoint of ["slots", "entries", "shifts", "blocks"]) {
+    assert.deepEqual(
+      (await call("booking/" + endpoint + "?campus=2", null, staff)).items,
+      [],
+    );
+  }
   const scheduleReport = await fetch(root + "export?type=schedule", {
     headers: staff,
   });
@@ -748,6 +937,128 @@ test("offline channel, lost callback, duplicate settlement, anomaly and late ref
   assert.equal(d.cash.filter((c) => c.order_id === o.id).length, 1);
   assert.ok(!d.cash.some((c) => c.order_id === late.id));
 });
+test("V20 teaching API, record scopes, cursor stability and compatible command keys", async () => {
+  const base = "teaching/";
+  const slim = await call("dashboard?includeTeaching=false", null, admin);
+  for (const k of ["records", "assignments", "standards"])
+    assert.ok(!(k in slim));
+  for (const path of ["records", "assignments", "standards", "learners"])
+    await call(base + path, null, finance, 403);
+  for (const path of [
+    "records?limit=101",
+    "records?child=-1",
+    "assignments?state=BAD",
+    "standards?cursor=0",
+  ])
+    await call(base + path, null, admin, 400);
+  const title = "耐力" + run;
+  const descriptor = {
+    title,
+    region: run,
+    season: "2026",
+    unit: "秒",
+    direction: "LOW",
+    target: "220",
+    scale: "220=100,260=80",
+  };
+  const band = await call(base + "standards", descriptor, admin);
+  const old = await call(
+    base + "standards",
+    { ...descriptor, season: "2025" },
+    admin,
+  );
+  const first = await call(base + "standards?limit=1&q=" + run, null, admin);
+  assert.equal(first.items[0].id, band.id);
+  assert.equal(
+    (
+      await call(
+        base + "standards?limit=1&q=" + run + "&cursor=" + first.nextCursor,
+        null,
+        admin,
+      )
+    ).items[0].id,
+    old.id,
+  );
+  const measure = {
+    child: a.child,
+    kind: "TEST",
+    body: "复测",
+    result: "240",
+    standard_id: band.id,
+  };
+  await call(base + "records", measure, b.auth, 403);
+  await call(base + "records", measure, a.auth, 403);
+  const key = randomUUID();
+  const original = await call(base + "records", measure, admin, 200, key);
+  assert.equal((await cmd(admin, "record", measure, 200, key)).id, original.id);
+  await call(base + "records", { ...measure, result: "230" }, admin, 409, key);
+  await call(
+    base + "records",
+    { ...measure, standard_id: old.id, result: "210" },
+    admin,
+  );
+  const latest = await call(
+    base + "records",
+    { ...measure, result: "220" },
+    admin,
+  );
+  const path =
+    base + "records?kind=TEST&limit=1&child=" + a.child + "&q=" + run;
+  const page = await call(path, null, a.auth);
+  assert.equal(page.items[0].id, latest.id);
+  assert.equal(page.items[0].previous_result, 240);
+  assert.equal(page.items[0].points, 100);
+  assert.ok(!("photo" in page.items[0]));
+  const next = await call(path + "&cursor=" + page.nextCursor, null, a.auth);
+  assert.equal(next.items[0].previous_result, null);
+  await call(base + "records/" + latest.id, null, b.auth, 404);
+  assert.equal((await call(path, null, b.auth)).items.length, 0);
+  const roster = [];
+  let cursor = null;
+  do {
+    const result = await call(
+      base + "learners?limit=8" + (cursor ? "&cursor=" + cursor : ""),
+      null,
+      a.auth,
+    );
+    roster.push(...result.items.map((x) => x.id));
+    if (result.nextCursor)
+      assert.ok(!cursor || BigInt(result.nextCursor) < BigInt(cursor));
+    cursor = result.nextCursor;
+  } while (cursor);
+  assert.equal(roster.filter((id) => id === a.child).length, 1);
+  assert.ok(!roster.includes(b.child));
+  const task = await call(
+    base + "learners/" + a.child + "/assignments",
+    { title, details: "两组练习", due: "2099-01-01T10:00" },
+    admin,
+  );
+  const detail = base + "assignments/" + task.id;
+  await call(detail, null, b.auth, 404);
+  await call(detail + "/submit", { body: "越权" }, b.auth, 403);
+  const attempts = await Promise.all(
+    [1, 2].map((n) =>
+      call(detail + "/submit", { body: "训练" + n }, a.auth, [200, 409]),
+    ),
+  );
+  assert.deepEqual(attempts.map((x) => x.status).sort(), [200, 409]);
+  assert.equal(
+    (await call(detail, null, a.auth)).submission,
+    attempts.find((x) => x.status === 200).id,
+  );
+  await call(detail + "/comment", { feedback: "复测" }, admin);
+  await call(detail + "/comment", { feedback: "重复" }, admin, 409);
+  assert.equal(
+    (
+      await call(
+        base + "assignments?state=REVIEWED&child=" + a.child + "&q=" + run,
+        null,
+        admin,
+      )
+    ).items[0].id,
+    task.id,
+  );
+});
 test("grading bands, assignment privacy and once-only review, expense reversal", async () => {
   const spec = {
     region: run,
@@ -955,7 +1266,29 @@ test("batch class, snapshot per student, partial class exit and proof of amount"
     reason: "新标准",
   });
   await cmd(coach, "checkinAll", { slot: s }, 403);
-  await cmd(admin, "checkinAll", { slot: s });
+  const assigned = {
+    title: "全班" + run,
+    details: "训练",
+    due: "2099-01-01T10:00",
+  };
+  await call("teaching/slots/" + s + "/assignments", assigned, admin);
+  assert.equal(
+    (await call("teaching/assignments?q=" + assigned.title, null, admin)).items
+      .length,
+    2,
+  );
+  const batchKey = randomUUID();
+  const batch = await call(
+    "teaching/slots/" + s + "/checkin",
+    {},
+    admin,
+    200,
+    batchKey,
+  );
+  assert.equal(
+    (await cmd(admin, "checkinAll", { slot: s }, 200, batchKey)).id,
+    batch.id,
+  );
   await new Promise((r) => setTimeout(r, 8800));
   await cmd(admin, "finishAll", { slot: s, feedback: "本节完成" });
   await cmd(admin, "finishAll", { slot: s, feedback: "重复" }, 409);
@@ -1131,7 +1464,13 @@ test("restricted finance policy, current role only, stale revisions and expired 
       !dashboard.lines,
   );
   assert.ok(dashboard.coaches.every((c) => c.base === undefined));
+  for (const view of ["bills", "expenses", "summary", "rates", "earnings"])
+    await call("finance/" + view, null, session, 403);
+  await call("finance/bills", { coach: "3", period: "2025-11" }, session, 403);
   await cmd(session, "decide", { id: 1, approve: 1 }, 403);
+  assert.ok((await call("orders?limit=1", null, session)).items.length);
+  await call("booking/entries", null, session, 403);
+  await call("refunds/1/decision", { approve: true }, session, 403);
   assert.equal(
     (await fetch(root + "export?type=orders", { headers: session })).status,
     403,
@@ -1141,7 +1480,7 @@ test("restricted finance policy, current role only, stale revisions and expired 
     kind: role,
     name,
     reason,
-    rights: "tradeRead,ordersExport",
+    rights: "tradeRead,ordersExport,financeRead",
     revision: 0,
   };
   await cmd(admin, "policy", updated);
@@ -1149,6 +1488,23 @@ test("restricted finance policy, current role only, stale revisions and expired 
   await call("dashboard", null, session, 401);
   assert.equal((await view(a.auth)).me.id, a.uid);
   const session2 = await login("junior" + run, role);
+  const limited = await view(session2);
+  assert.ok(
+    limited.cash &&
+      !limited.bills &&
+      !limited.rates &&
+      limited.lines.every((row) => row.coach == null),
+  );
+  await call("finance/expenses", null, session2);
+  await call("finance/summary", null, session2);
+  for (const path of ["bills", "earnings", "rates"])
+    await call("finance/" + path, null, session2, 403);
+  await call(
+    "finance/expenses",
+    { period: "2025-10", amount: "1", memo: "禁止写入" },
+    session2,
+    403,
+  );
   assert.equal(
     (await fetch(root + "export?type=orders", { headers: session2 })).status,
     200,
@@ -1264,7 +1620,36 @@ test("scoped family consent, protected profile, separate photo permission, revoc
   let id = await invite("SUMMARY");
   assert.ok(!(await view(b.auth)).records.some((x) => x.child === a.child));
   await cmd(a.auth, "unbind", { id });
+  const measure = (result) =>
+    call(
+      "teaching/records",
+      {
+        child: a.child,
+        kind: "TEST",
+        title: "共享测评" + run,
+        body: "实测",
+        result,
+        unit: "米",
+      },
+      admin,
+    );
+  const hidden = await measure("21");
   id = await invite("NEW");
+  const current = await measure("25");
+  const detail = "teaching/records/" + current.id;
+  await call("teaching/records/" + hidden.id, null, b.auth, 404);
+  assert.equal((await call(detail, null, b.auth)).previous_result, null);
+  assert.equal((await call(detail, null, a.auth)).previous_result, 21);
+  assert.equal(
+    (await view(b.auth)).records.find((x) => x.id === current.id)
+      .previous_result,
+    null,
+  );
+  assert.equal(
+    (await call("teaching/assignments?child=" + a.child, null, b.auth)).items
+      .length,
+    0,
+  );
   const recent = await record();
   const url = root + "photos/" + recent;
   const form = new FormData();
@@ -1298,9 +1683,15 @@ test("scoped family consent, protected profile, separate photo permission, revoc
   assert.equal((await photo()).status, 403);
   await cmd(a.auth, "unbind", { id });
   id = await invite("ALL", 1);
+  assert.equal((await call(detail, null, b.auth)).previous_result, 21);
+  assert.equal(
+    +(await call("teaching/records/" + recent, null, b.auth)).has_photo,
+    1,
+  );
   assert.equal((await photo()).status, 200);
   await cmd(b.auth, "deletePhoto", { id: recent }, 403);
   await cmd(b.auth, "unbind", { id });
+  await call(detail, null, b.auth, 404);
   assert.equal((await photo()).status, 403);
   assert.ok(
     (await view(a.auth)).consents.some(
@@ -1372,6 +1763,14 @@ test("early bird household races, inventory rollback, cancellation and full refu
   const opts = { offer_id: offer.id, expected: 1111 };
   const remaining = async () =>
     +(await view(admin)).offers.find((x) => x.id === offer.id).remaining;
+  const select = { child: a.child, product: pack, offer_id: offer.id };
+  for (let i = 0; i < 2; i++) {
+    const quote = await call("orders/quotes", select, a.auth);
+    assert.equal(quote.total, 1111);
+    assert.equal(await remaining(), 2);
+  }
+  await call("orders", { ...select, expected: 1000 }, a.auth, 409);
+  assert.equal(await remaining(), 2);
   await order(a, pack, null, { ...opts, expected: 1000 }, 409);
   await order(a, pack, null, { ...opts, coupon: 1 }, 409);
   assert.equal(await remaining(), 2);
@@ -1755,4 +2154,939 @@ test("only one closure approval, revokes sharing, erases records and cannot be r
     (await view(await login(confirm, "STUDENT"))).children.length,
     0,
   );
+});
+
+test("V17 | typed order contract, read scope, idempotency, preview and filtering", async () => {
+  const p = await product({
+    kind: "PACK",
+    units: 10,
+    price: 1300,
+    valid_days: 1800,
+  });
+  const input = { child: a.child, product: p };
+  const quote = await call("orders/quotes", input, a.auth);
+  assert.equal(quote.total, 1300);
+  await call("orders/quotes", input, b.auth, 403);
+  await call("orders/quotes", input, finance, 403);
+  await call("orders", input, a.auth, 400);
+  await call("orders", { ...input, expected: "1.00" }, a.auth, 409);
+  const key = randomUUID();
+  const form = { ...input, expected: "1300.00" };
+  const [first, second] = await Promise.all(
+    [1, 2].map(() => call("orders", form, a.auth, 200, key)),
+  );
+  assert.equal(first.id, second.id);
+  assert.equal(typeof first.id, "string");
+  assert.equal((await cmd(a.auth, "order", form, 200, key)).id, first.id);
+  await call("orders", { ...form, expected: "1000.00" }, a.auth, 409, key);
+  const path = "orders/" + first.id;
+  await call("orders/no-id", null, a.auth, 400);
+  await call(path, null, b.auth, 404);
+  await call(path, null, coach, 403);
+  await call("orders", null, {}, 401);
+  for (const query of [
+    "limit=0",
+    "limit=101",
+    "before=-1",
+    "before=no",
+    "from=2026-02-31",
+    "from=2026-04-01&to=2026-03-01",
+    "state=XX",
+  ])
+    await call("orders?" + query, null, a.auth, 400);
+  const own = await call(path, null, a.auth);
+  assert.equal(own.order.review, null);
+  const code = own.order.code;
+  assert.equal(
+    (await call("orders?code=" + code, null, b.auth)).items.length,
+    0,
+  );
+  assert.equal(
+    (
+      await call(
+        "orders?code=" +
+          code +
+          "&student=" +
+          encodeURIComponent(own.order.student),
+        null,
+        finance,
+      )
+    ).items[0].id,
+    first.id,
+  );
+  assert.equal(
+    (await call("orders?code=" + code + "&student=unknown", null, finance))
+      .items.length,
+    0,
+  );
+  const page = await call("orders?limit=1", null, a.auth);
+  assert.equal(page.nextCursor, page.items[0].id);
+  const another = await call("orders", form, a.auth);
+  const next = await call(
+    "orders?limit=1&before=" + page.nextCursor,
+    null,
+    a.auth,
+  );
+  assert.ok(BigInt(next.items[0].id) < BigInt(page.nextCursor));
+  await call("orders/" + another.id + "/cancel", {}, a.auth);
+  await Promise.all([1, 2].map(() => call(path + "/payments", {}, a.auth)));
+  const paid = await call(path, null, a.auth);
+  assert.equal(paid.card.available, 10);
+  assert.equal(paid.payment.amount, 1300);
+  await call(path + "/refund-preview", { units: 1.5 }, a.auth, 400);
+  assert.equal(
+    (await call(path + "/refund-preview", { units: 5 }, a.auth)).amount,
+    650,
+  );
+  await call(
+    path + "/refunds",
+    { units: 5, reason: "核对", expected: 1 },
+    a.auth,
+    409,
+  );
+  assert.equal((await call(path, null, a.auth)).card.reserved, 0);
+  const r = await call(
+    path + "/refunds",
+    { units: 5, reason: "核对", expected: 650 },
+    a.auth,
+  );
+  assert.equal((await call(path, null, a.auth)).card.reserved, 5);
+  assert.equal(
+    (await call("refunds?code=" + code, null, b.auth)).items.length,
+    0,
+  );
+  const rs = await call(
+    "refunds?orderId=" + first.id + "&state=REQUEST",
+    null,
+    a.auth,
+  );
+  assert.equal(rs.items[0].id, r.id);
+  assert.equal(rs.items[0].payout, null);
+  await call("refunds/" + r.id + "/decision", { approve: true }, finance);
+  const end = await call(path, null, a.auth);
+  assert.equal(end.order.refunded, 650);
+  assert.equal(end.card.available, 5);
+  assert.equal(end.refunds.items[0].state, "DONE");
+  assert.equal(end.order.state, "PAID");
+  const lean = await call("dashboard?includeTrade=false", null, a.auth);
+  assert.ok(!("orders" in lean) && !("refunds" in lean));
+});
+
+test("V17 | concurrent typed cancellation and payment are mutually exclusive", async () => {
+  const { id } = await call(
+    "orders",
+    { product: pack, child: b.child, expected: 1300 },
+    b.auth,
+  );
+  const path = "orders/" + id;
+  const outcomes = await Promise.all(
+    ["payments", "cancel"].map((op) =>
+      call(path + "/" + op, {}, b.auth, [200, 409]),
+    ),
+  );
+  assert.deepEqual(outcomes.map((x) => x.status).sort(), [200, 409]);
+  const detail = await call(path, null, b.auth);
+  assert.equal(!!detail.card, detail.order.state === "PAID");
+  assert.equal(!!detail.payment, !!detail.card);
+});
+
+test("V17 | receipt correction, refund withdrawal, rejection and dual control", async () => {
+  const { id } = await call(
+    "orders",
+    { product: pack, child: b.child, expected: 1300 },
+    b.auth,
+  );
+  const path = "orders/" + id;
+  const receipt = { proof: "cash-" + run, amount: 1300, method: "CASH" };
+  await call(path + "/simulations", { scenario: "FAIL" }, b.auth);
+  await call(path + "/receipts", receipt, admin);
+  await call(path + "/receipts/approve", {}, admin, 403);
+  await call(path + "/receipts/reject", { reason: "模糊" }, finance);
+  await call(path + "/receipts", { ...receipt, proof: "ok-" + run }, admin);
+  await call(path + "/receipts/approve", {}, finance);
+  const read = () => call(path, null, b.auth);
+  assert.equal((await read()).order.review, null);
+  const apply = async () =>
+    "refunds/" +
+    (
+      await call(
+        path + "/refunds",
+        { units: 10, reason: "退课", expected: 1300 },
+        b.auth,
+      )
+    ).id;
+  const first = await apply();
+  await call(first + "/withdraw", {}, b.auth);
+  assert.equal((await read()).card.reserved, 0);
+  const second = await apply();
+  await call(
+    second + "/decision",
+    { approve: false, reason: "待核对" },
+    finance,
+  );
+  assert.equal((await read()).card.available, 10);
+  const third = await apply();
+  await call(third + "/decision", { approve: true }, finance);
+  assert.equal((await read()).refunds.items[0].state, "PAYOUT");
+  await call(third + "/payout", { ...receipt, amount: 1299 }, admin, 409);
+  await call(third + "/payout", receipt, admin);
+  await call(third + "/verify", {}, admin, 403);
+  await call(third + "/verify", {}, finance);
+  const final = await read();
+  assert.deepEqual(
+    final.refunds.items.map((r) => r.state),
+    ["DONE", "REJECTED", "WITHDRAWN"],
+  );
+  assert.ok(final.refunds.items.every((r) => r.payout === null));
+  assert.equal(final.order.refunded, 1300);
+  assert.equal(final.card.available, 0);
+});
+
+test("V18 | scoped lists, strict dates, compound cursors, timetable and legacy replay", async () => {
+  for (const k of ["slots", "entries", "watches", "shifts", "blocks"]) {
+    const d = await call(
+      "dashboard?includeBooking=false&includeTrade=false",
+      null,
+      admin,
+    );
+    assert.ok(!(k in d));
+    await call("booking/" + k, null, finance, 403);
+  }
+  await call("booking/slots", null, {}, 401);
+  await call("booking/shifts", null, a.auth, 403);
+  await call("booking/watches", null, coach, 403);
+  await call("booking/slots?classesOnly=true", null, a.auth, 403);
+  for (const q of [
+    "limit=0",
+    "limit=101",
+    "from=2030-02-30",
+    "from=2031-01-01&to=2030-01-01",
+    "cursor=x",
+    "cursor=2030-02-31T00:00~9",
+    "window=no",
+    "kind=DROP",
+    "coach=-9",
+  ])
+    await call("booking/slots?" + q, null, admin, 400);
+  const p = await product({ kind: "CLASS", units: 2, price: 300 });
+  const day = start(107).slice(0, 10);
+  const plan = {
+    product: p,
+    coach: "3",
+    venue: "1",
+    starts: start(107),
+    step: "1",
+    capacity: "4",
+  };
+  const key = randomUUID();
+  const id = (await call("booking/slots", plan, admin, 200, key)).id;
+  assert.equal((await cmd(admin, "schedule", plan, 200, key)).id, id);
+  await call("booking/slots", { ...plan, step: "2" }, admin, 409, key);
+  const q = "from=" + day + "&to=" + day + "&kind=CLASS&q=QA" + run;
+  const scheduled = await call("booking/slots?" + q, null, a.auth);
+  assert.equal(scheduled.items.length, 1);
+  assert.equal(scheduled.items[0].id, id);
+  assert.equal(scheduled.items[0].pay_rate, undefined);
+  for (const u of [a, b]) {
+    const o = await order(u, p, id, { expected: 300 });
+    await pay(u, o.id);
+  }
+  const path = "booking/entries?limit=1&" + q;
+  const first = await call(path, null, coach);
+  assert.ok(first.nextCursor);
+  const second = await call(
+    path + "&cursor=" + encodeURIComponent(first.nextCursor),
+    null,
+    coach,
+  );
+  assert.equal(second.items[0].starts, first.items[0].starts);
+  assert.ok(BigInt(second.items[0].id) < BigInt(first.items[0].id));
+  assert.equal(second.nextCursor, null);
+  const own = await call(path, null, a.auth);
+  assert.equal(own.items[0].child, a.child);
+  assert.equal(own.nextCursor, null);
+  assert.equal(
+    (await call(path + "&child=" + a.child, null, b.auth)).items.length,
+    0,
+  );
+  assert.equal(
+    (await call("booking/entries?coach=999999", null, coach)).items.length,
+    0,
+  );
+  const e = "booking/entries/" + own.items[0].id;
+  await call(e + "/alternatives", null, b.auth, 404);
+  await call(e + "/leave", {}, b.auth, 403);
+  await call(e + "/leave", {}, a.auth);
+  const other = await slot(p, 109, { capacity: 4 });
+  const candidates = (await call(e + "/alternatives", null, a.auth)).items;
+  assert.ok(candidates.some((s) => s.id === other));
+  const replacement = await call(
+    e + "/makeup",
+    { slot: other, source: id },
+    a.auth,
+  );
+  await call(e + "/makeup", { slot: other, source: id }, a.auth, 409);
+  await call(
+    "booking/entries/" + replacement.id + "/cancel-makeup",
+    {},
+    a.auth,
+  );
+  assert.equal((await call(path, null, a.auth)).items[0].state, "LEAVE");
+});
+test("V18 | waitlist rejoin goes to tail, failed checkout preserves invitation, move promotes", async () => {
+  const s = await slot(one, 112),
+    target = await slot(one, 113);
+  const c = await family("fifo");
+  const hold = await order(a, one, s);
+  const queue = async (u) =>
+    (await call("booking/slots/" + s + "/watches", { child: u.child }, u.auth))
+      .id;
+  const withdraw = (id) => "booking/watches/" + id + "/cancel";
+  const state = async (u, id) =>
+    (await call("booking/watches?child=" + u.child, null, u.auth)).items.find(
+      (x) => x.id === id,
+    )?.state;
+  const old = await queue(b);
+  const fresh = await queue(c);
+  await call(withdraw(old), {}, c.auth, 404);
+  await call(withdraw(old), {}, b.auth);
+  assert.equal(await queue(b), old);
+  await call("orders/" + hold.id + "/cancel", {}, a.auth);
+  assert.equal(await state(c, fresh), "OFFER");
+  const invite = "booking/watches/" + fresh + "/slot";
+  assert.equal((await call(invite, null, c.auth)).id, s);
+  await call(invite, null, b.auth, 404);
+  assert.equal(await state(b, old), "WAIT");
+  const select = { slot: s, product: one };
+  await call("orders/quotes", { ...select, child: b.child }, b.auth, 409);
+  await call("orders/quotes", { ...select, child: c.child }, c.auth);
+  await call(
+    "orders",
+    { ...select, child: c.child, expected: 100 },
+    c.auth,
+    409,
+  );
+  assert.equal(await state(c, fresh), "OFFER");
+  const purchase = await order(c, one, s);
+  await pay(c, purchase.id);
+  await call(invite, null, c.auth, 404);
+  const e = (await call("booking/entries?child=" + c.child, null, c.auth))
+    .items[0];
+  const path = "booking/entries/" + e.id;
+  assert.ok(
+    (await call(path + "/alternatives", null, c.auth)).items.some(
+      (v) => v.id === target,
+    ),
+  );
+  await call(path + "/move", { source: s, slot: target }, c.auth);
+  await call(path + "/move", { source: s, slot: s }, c.auth, 409);
+  assert.equal(await state(b, old), "OFFER");
+  await call(withdraw(old), {}, b.auth);
+  assert.equal(await state(b, old), "CANCEL");
+});
+test("V18 | a venue closure and a lesson cannot both claim the interval", async () => {
+  const venue = (
+    await cmd(admin, "venue", {
+      name: run,
+      capacity: 4,
+      campus: 1,
+      opens: 0,
+      closes: 24,
+      fee: 0,
+    })
+  ).id;
+  const day = start(115).slice(0, 10);
+  const starts = day + "T12:00",
+    ends = day + "T13:00";
+  const window = "?from=" + day + "&to=" + day;
+  await call(
+    "booking/shifts",
+    { coach: "3", starts, ends: day + "T16:00", weeks: 1 },
+    admin,
+  );
+  assert.ok(
+    (await call("booking/shifts" + window, null, coach)).items.some(
+      (x) => x.coach === "3",
+    ),
+  );
+  const plan = { product: one, coach: "3", venue, starts };
+  const block = {
+    kind: "VENUE",
+    resource_id: venue,
+    starts,
+    ends,
+    reason: "QA " + run,
+  };
+  const race = await Promise.all([
+    call("booking/slots", plan, admin, [200, 409]),
+    call("booking/blocks", block, admin, [200, 409]),
+  ]);
+  assert.deepEqual(race.map((r) => r.status).sort(), [200, 409]);
+  const slots = await call("booking/slots" + window, null, admin);
+  const blocks = await call("booking/blocks" + window, null, admin);
+  assert.equal(
+    slots.items.filter((x) => x.venue === venue).length +
+      blocks.items.filter((x) => x.resource_id === venue).length,
+    1,
+  );
+  if (race[1].id)
+    await call("booking/blocks/" + race[1].id + "/cancel", {}, admin);
+  const id = race[0].id || (await call("booking/slots", plan, admin)).id;
+  await call(
+    "booking/slots/" + id + "/reschedule",
+    { starts: ends, reason: "顺延" },
+    admin,
+  );
+  await call("booking/slots", plan, admin);
+  await call("booking/slots", plan, admin, 409);
+});
+
+async function issueCard(owner, productId = pack, expected = 1300) {
+  const o = await order(owner, productId, null, { expected });
+  await pay(owner, o.id);
+  const { card } = await call("orders/" + o.id, null, owner.auth);
+  return call("passes/" + card.id, null, owner.auth);
+}
+const journal = async (owner, id) =>
+  (await call("passes/" + id + "/journal", null, owner.auth)).items;
+
+test("V19 | card scope, cursor and slim dashboard never expose a different family", async () => {
+  const first = await issueCard(b);
+  const second = await issueCard(b);
+  const slim = await call(
+    "dashboard?includeTrade=false&includeBooking=false&includePasses=false",
+    null,
+    b.auth,
+  );
+  assert.ok(!("passes" in slim || "extensions" in slim));
+  for (const auth of [coach, finance]) await call("passes", null, auth, 403);
+  for (const suffix of ["", "/journal"])
+    await call("passes/" + first.id + suffix, null, a.auth, 404);
+  assert.deepEqual(
+    (await call("passes?child=" + b.child, null, a.auth)).items,
+    [],
+  );
+  for (const query of [
+    "limit=101",
+    "cursor=-1",
+    "state=UNKNOWN",
+    "slot=1",
+    "child=0",
+  ])
+    await call("passes?" + query, null, b.auth, 400);
+  const page = await call("passes?limit=1&state=AVAILABLE", null, b.auth);
+  assert.equal(page.items[0].id, second.id);
+  assert.equal(page.nextCursor, second.id);
+  assert.equal(
+    (
+      await call(
+        "passes?limit=1&state=AVAILABLE&cursor=" + page.nextCursor,
+        null,
+        b.auth,
+      )
+    ).items[0].id,
+    first.id,
+  );
+  assert.equal(
+    (await call("passes?q=" + first.code, null, b.auth)).items[0].id,
+    first.id,
+  );
+  assert.deepEqual(
+    (await journal(b, first.id)).map((x) => [
+      x.action,
+      x.availableAfter,
+      x.operationId,
+    ]),
+    [["ISSUE", 10, first.origin]],
+  );
+});
+
+test("V19 | new and legacy extension commands replay once, approvals serialize", async () => {
+  const card = await issueCard(a);
+  const path = "passes/" + card.id + "/extensions";
+  const input = { days: "7", reason: "假期" };
+  await call(path, input, b.auth, 403);
+  await call(path, { ...input, days: 0 }, a.auth, 400);
+  const key = randomUUID();
+  const request = await call(path, input, a.auth, 200, key);
+  assert.equal(
+    (await cmd(a.auth, "extend", { id: card.id, ...input }, 200, key)).id,
+    request.id,
+  );
+  await call(path, { ...input, days: 8 }, a.auth, 409, key);
+  assert.equal(
+    (await call("passes/" + card.id, null, a.auth)).pendingExtension,
+    true,
+  );
+  const pending = "passes/extensions?state=REQUEST&passId=" + card.id;
+  assert.equal((await call(pending, null, admin)).items.length, 1);
+  assert.deepEqual((await call(pending, null, b.auth)).items, []);
+  const decide = "passes/extensions/" + request.id + "/decision";
+  const approval = { decision: "APPROVED", reason: "通过" };
+  await call(decide, approval, a.auth, 403);
+  const decisions = await Promise.all(
+    [1, 2].map(() => call(decide, approval, admin, [200, 409])),
+  );
+  assert.deepEqual(decisions.map((x) => x.status).sort(), [200, 409]);
+  const fresh = await call("passes/" + card.id, null, a.auth);
+  assert.equal(fresh.pendingExtension, false);
+  assert.equal(
+    Date.parse(fresh.expires + "Z") - Date.parse(card.expires + "Z"),
+    7 * 86400000,
+  );
+  await call(path, { ...input, days: 84 }, a.auth, 409);
+});
+
+test("V19 | separate partial refunds link to their own events, withdrawal restores availability", async () => {
+  const p = await issueCard(a);
+  const refund = (units) =>
+    cmd(a.auth, "refund", { id: p.origin, reason: "调整", units });
+  const first = await refund(2);
+  assert.equal((await call("passes/" + p.id, null, a.auth)).available, 8);
+  await cmd(a.auth, "withdrawRefund", { id: first.id });
+  const second = await refund(2);
+  await cmd(finance, "decide", { id: second.id, approve: 1 });
+  const third = await refund(3);
+  await cmd(finance, "decide", { id: third.id, approve: 1 });
+  const log = await journal(a, p.id);
+  assert.deepEqual(
+    log.map((e) => [e.action, e.availableAfter, e.operationId]),
+    [
+      ["RETURN", 5, third.id],
+      ["RESERVE", 5, third.id],
+      ["RETURN", 8, second.id],
+      ["RESERVE", 8, second.id],
+      ["RESTORE", 10, first.id],
+      ["RESERVE", 8, first.id],
+      ["ISSUE", 10, p.origin],
+    ],
+  );
+  const next = "passes/" + p.id + "/journal?limit=2";
+  const r = await call(next, null, a.auth);
+  assert.deepEqual(
+    (await call(next + "&cursor=" + r.nextCursor, null, a.auth)).items,
+    log.slice(2, 4),
+  );
+  const final = await call("passes/" + p.id, null, a.auth);
+  assert.deepEqual(
+    [final.returned, final.reserved, final.available],
+    [5, 0, 5],
+  );
+});
+
+test("V19 | race the last unit, lost quote rolls back, release restores eligibility", async () => {
+  const packId = await product({
+    kind: "PACK",
+    units: 1,
+    valid_days: 180,
+    free_venue: 1,
+    price: 100,
+  });
+  const c = await issueCard(a, packId, 100);
+  const coachId = (
+    await cmd(admin, "account", {
+      role: "COACH",
+      login: "card" + run,
+      name: "卡教练",
+      password,
+      campus: 1,
+      grade: "A",
+      specialty: "体能",
+      rate: 35,
+      base: 0,
+      commission: 0,
+      premium: 15,
+    })
+  ).id;
+  const venue = (
+    await cmd(admin, "venue", {
+      name: "card" + run,
+      campus: 1,
+      opens: 0,
+      closes: 24,
+      capacity: 1,
+      fee: 30,
+    })
+  ).id;
+  const target = await slot(one, 0, {
+    coach: coachId,
+    venue,
+    starts: date(105 * 86400000).slice(0, 10) + "T13:00",
+  });
+  const path = "passes?child=" + a.child + "&slot=" + target;
+  const isEligible = async () =>
+    (await call(path, null, a.auth)).items.some((x) => x.id === c.id);
+  assert.equal(await isEligible(), true);
+  assert.deepEqual((await call(path, null, b.auth)).items, []);
+  const data = { child: a.child, product: one, slot: target, pass_id: c.id };
+  await call("orders/quotes", data, a.auth);
+  await call("orders", { ...data, expected: 99 }, a.auth, 409);
+  assert.equal((await journal(a, c.id)).length, 1);
+  const [hold, refund] = await Promise.all([
+    call("orders", { ...data, expected: 15 }, a.auth, [200, 409]),
+    cmd(
+      a.auth,
+      "refund",
+      { id: c.origin, units: 1, reason: "退次" },
+      [200, 409],
+    ),
+  ]);
+  assert.deepEqual([hold.status, refund.status].sort(), [200, 409]);
+  assert.equal(await isEligible(), false);
+  if (refund.id) await cmd(a.auth, "withdrawRefund", { id: refund.id });
+  const orderId =
+    hold.id || (await call("orders", { ...data, expected: 15 }, a.auth)).id;
+  await cmd(a.auth, "cancel", { id: orderId });
+  assert.equal(await isEligible(), true);
+  assert.deepEqual(
+    (await journal(a, c.id))
+      .slice(0, 2)
+      .map((e) => [e.action, e.availableAfter, e.orderId]),
+    [
+      ["UNFREEZE", 1, orderId],
+      ["FREEZE", 0, orderId],
+    ],
+  );
+});
+
+test("V22 scoped resource directory, versioned state and schedule protection", async () => {
+  const site = (
+    await call(
+      "resources/campuses",
+      { name: "分馆" + run, address: "1号" },
+      admin,
+    )
+  ).id;
+  const create = async (n) =>
+    (
+      await call(
+        "resources/venues",
+        {
+          name: "馆" + run + n,
+          campus: site,
+          opens: 0,
+          closes: 24,
+          fee: "0",
+          capacity: 4,
+          shared: "1",
+        },
+        admin,
+      )
+    ).id;
+  const first = await create(1),
+    second = await create(2);
+  const url = "resources/venues?limit=1&campus=" + site + "&q=" + run;
+  const page = await call(url, null, admin);
+  assert.equal(page.items[0].id, second);
+  assert.equal(
+    (await call(url + "&cursor=" + page.next, null, admin)).items[0].id,
+    first,
+  );
+  await call("resources/coaches", null, coach, 403);
+  await call("resources/venues", null, a.auth, 403);
+  await call("resources/venues?limit=51", null, admin, 400);
+  const minimal = await call("dashboard?includeResources=false", null, admin);
+  assert.ok(
+    minimal.coaches.every((c) => !("credentials" in c) && !("rate" in c)),
+  );
+  const state = "resources/venues/" + first + "/status";
+  const off = { active: "0", revision: "0" },
+    key = randomUUID();
+  await call(state, off, admin, 200, key);
+  await cmd(admin, "toggle", { ...off, id: first, target: "venue" }, 200, key);
+  await call(state, { active: 1, revision: 1 }, admin);
+  await call(state, off, admin, 409);
+  await call(state, { active: 0 }, admin, 400);
+  const uid = (
+    await cmd(admin, "account", {
+      role: "COACH",
+      login: "rr" + run,
+      name: "小田" + run,
+      password,
+      campus: site,
+      grade: "A",
+      specialty: "跳高",
+      rate: 10,
+      base: 0,
+      premium: 0,
+      commission: 0,
+    })
+  ).id;
+  const productId = await product({});
+  for (const [venue, time] of [
+    [first, "10:00"],
+    [second, "11:15"],
+  ])
+    await cmd(admin, "schedule", {
+      product: productId,
+      coach: uid,
+      venue,
+      starts: start(77).replace("12:00", time),
+    });
+  await call(state, { active: 0, revision: 2 }, admin, 409);
+  const path = "resources/coaches/" + uid;
+  const terms = {
+    base: "0",
+    rate: "15",
+    pay_mode: "LESSON",
+    premium: "0",
+    commission: "0",
+    reason: "通勤",
+    revision: 0,
+  };
+  await call(path + "/rates", { ...terms, buffer_minutes: 16 }, admin, 409);
+  await call(path + "/rates", { ...terms, buffer_minutes: 15 }, admin);
+  await call(
+    path + "/qualification",
+    { revision: 1, strict_shift: "1", reason: "复核" },
+    admin,
+    409,
+  );
+  const c = (await call("resources/coaches?q=" + run, null, admin)).items.find(
+    (x) => x.id === uid,
+  );
+  assert.equal(c.revision, 1);
+  assert.equal(c.buffer_minutes, 15);
+});
+
+test("V23 course price ABA, product visibility and cache invalidation", async () => {
+  const body = {
+    kind: "SINGLE",
+    name: "教研" + run,
+    sport: "篮球",
+    price: "80",
+    duration: 45,
+    cancel_hours: 2,
+    hold_minutes: 15,
+  };
+  const id = (await call("courses", body, admin)).id;
+  const url = "courses/" + id;
+  const price = (before, price, revision, status = 200) =>
+    call(
+      url + "/price",
+      { before, price, revision, reason: "换季" },
+      admin,
+      status,
+    );
+  assert.ok(Object.values(await call("catalog")).some((x) => x?.id === id));
+  await price("80", "90", 0);
+  await price("90", "80", 1);
+  await price("80", "95", 0, 409);
+  await call(url + "/status", { active: 0, revision: 0 }, admin, 409);
+  await call(url + "/status", { active: 0, revision: 2 }, admin);
+  const item = (await call("courses?q=" + run, null, admin)).items.find(
+    (x) => x.id === id,
+  );
+  assert.equal(item.revision, 3);
+  assert.equal(item.active, 0);
+  assert.equal(item.price, 80);
+  assert.ok(!Object.values(await call("catalog")).some((x) => x?.id === id));
+  await call("courses", null, a.auth, 403);
+  await call(
+    "courses",
+    {
+      ...body,
+      kind: "PACK",
+      free_venue: "1",
+      venue_credit: "1",
+      units: 2,
+      valid_days: 90,
+    },
+    admin,
+    400,
+  );
+  await cmd(
+    admin,
+    "toggle",
+    { target: "product", id: "9223372036854775807" },
+    404,
+  );
+});
+
+test("V24 coupon uniqueness rolls stock back, scoped claims and stale controls", async () => {
+  const { id } = await call(
+    "promotions/campaigns",
+    {
+      name: "球场" + run,
+      discount: "5",
+      threshold: "30",
+      remaining: 2,
+      expires: start(76),
+      target: a.uid,
+    },
+    admin,
+  );
+  const path = "promotions/campaigns/" + id;
+  const query = "promotions/campaigns?q=" + run;
+  assert.ok(!(await call(query, null, b.auth)).items.some((x) => x.id === id));
+  await call(path + "/claim", { target: a.uid }, b.auth, 403);
+  const key = randomUUID();
+  const r = await call(path + "/claim", {}, a.auth, 200, key);
+  assert.equal((await call(path + "/claim", {}, a.auth, 200, key)).id, r.id);
+  await call(path + "/claim", {}, a.auth, 409);
+  const record = (await call(query, null, a.auth)).items.find(
+    (x) => x.id === id,
+  );
+  assert.equal(record.remaining, 1);
+  assert.ok(+record.claimed);
+  assert.ok(
+    (await call("promotions/coupons?q=" + run, null, a.auth)).items.some(
+      (x) => x.id === r.id,
+    ),
+  );
+  assert.ok(
+    !(await call("promotions/coupons?q=" + run, null, b.auth)).items.some(
+      (x) => x.id === r.id,
+    ),
+  );
+  await call(path + "/status", { revision: 0, active: 0 }, admin);
+  await call(path + "/status", { revision: 1, active: 1 }, admin);
+  await call(path + "/status", { revision: 0, active: 0 }, admin, 409);
+  await call("promotions/offers", null, finance, 403);
+  const offer = await call(
+    "promotions/offers",
+    {
+      name: run,
+      product: await product({}),
+      price: "50",
+      starts: date(-3600000),
+      ends: start(70),
+      capacity: 10,
+      per_family: 1,
+    },
+    admin,
+  );
+  await call(
+    "promotions/offers/" + offer.id + "/status",
+    { revision: 0, active: 0, reason: "暂停" },
+    admin,
+  );
+  assert.ok(
+    !(await call("promotions/offers?q=" + run, null, a.auth)).items.some(
+      (x) => x.id === offer.id,
+    ),
+  );
+});
+
+test("V25 account provisioning rollback, revision and scoped session revocation", async () => {
+  const name = "revoke25" + run;
+  const profile = {
+    role: "COACH",
+    login: name,
+    name,
+    password,
+    campus: 1,
+    grade: "教练",
+    specialty: "排球",
+    base: "0",
+    rate: "30",
+    premium: "0",
+    commission: "101",
+  };
+  await call("staff/appointments", profile, admin, 400);
+  const search = async () =>
+    (await call("staff/accounts?q=" + name, null, admin)).items;
+  assert.equal((await search()).length, 0);
+  const { id } = await call(
+    "staff/appointments",
+    { ...profile, commission: "5" },
+    admin,
+  );
+  assert.equal((await search())[0].id, id);
+  await call("staff/accounts", null, finance, 403);
+  const account = "staff/accounts/" + id;
+  const session = await login(name, "COACH");
+  const reason = "权限测试";
+  await call(account + "/status", { enabled: 0, revision: 0, reason }, admin);
+  await call(account + "/status", { enabled: 1, revision: 1, reason }, admin);
+  await call("dashboard", null, session, 401);
+  await call(
+    account + "/status",
+    { enabled: 0, revision: 0, reason },
+    admin,
+    409,
+  );
+  const current = await login(name, "COACH");
+  await call(account + "/revoke", { revision: 2, reason }, admin);
+  await call("dashboard", null, current, 401);
+  const rootId = (await view(admin)).me.id;
+  await call(
+    "staff/accounts/" + rootId + "/revoke",
+    { revision: 0, reason },
+    admin,
+    403,
+  );
+  const kind = "COACH";
+  const policy = await call(
+    "staff/policies",
+    { name, kind, rights: "scheduleRead", reason },
+    admin,
+  );
+  await call(
+    account + "/grant",
+    { kind, policy: policy.id, revision: 0, reason },
+    admin,
+  );
+  const limited = await login(name, "COACH");
+  await call("staff/accounts", null, limited, 403);
+  await call(
+    "staff/policies/" + policy.id,
+    { name, kind, rights: "scheduleRead,rosterRead", reason, revision: 0 },
+    admin,
+  );
+  await call("dashboard", null, limited, 401);
+});
+
+test("V26 scoped support history, stale replies, closure and notice receipts", async () => {
+  const { id } = await call(
+    "support/tickets",
+    { category: "QUESTION", body: "工单" + run },
+    a.auth,
+  );
+  const url = "support/tickets/" + id;
+  await call(url + "/close", { revision: 0 }, admin, 409);
+  await call(url + "/assignment", { assignee: b.uid, revision: 0 }, admin, 404);
+  await call(
+    url + "/assignment",
+    { assignee: (await view(admin)).me.id, revision: 0 },
+    admin,
+  );
+  const post = (n, status = 200) =>
+    call(url + "/replies", { reply: "回复" + n, revision: n }, admin, status);
+  await post(1);
+  await post(1, 409);
+  await post(2);
+  await call(url + "/replies", null, b.auth, 404);
+  await call(url + "/replies", { reply: "越权", revision: 3 }, a.auth, 403);
+  const first = await call(url + "/replies?limit=1", null, a.auth);
+  assert.equal(first.items[0].note, "回复2");
+  const previous = await call(
+    url + "/replies?limit=1&cursor=" + first.next,
+    null,
+    a.auth,
+  );
+  assert.equal(previous.items[0].note, "回复1");
+  assert.ok(!previous.next);
+  await call(url + "/close", { revision: 3 }, admin);
+  await post(4, 404);
+  const find = async (auth) =>
+    (await call("support/tickets?q=" + run, null, auth)).items.find(
+      (x) => x.id === id,
+    );
+  assert.equal((await find(a.auth)).state, "CLOSED");
+  assert.ok(!(await find(b.auth)));
+  await call("support/notices", { body: "全站" + run }, admin);
+  const notices = async (auth) =>
+    (await call("support/notices?q=" + run, null, auth)).items.find(
+      (x) => x.body === "全站" + run,
+    );
+  let notice;
+  for (let i = 0; i < 40 && !notice; i++) {
+    notice = await notices(a.auth);
+    if (!notice) await new Promise((r) => setTimeout(r, 250));
+  }
+  assert.ok(notice);
+  await call("support/notices/" + notice.id + "/seen", {}, a.auth);
+  assert.ok(+(await notices(a.auth)).seen);
+  assert.ok(!+(await notices(b.auth)).seen);
 });

@@ -17,6 +17,7 @@
         <module>sport-tutor-common</module>
         <module>sport-tutor-member</module>
         <module>sport-tutor-booking</module>
+        <module>sport-tutor-finance</module>
         <module>sport-tutor-trade</module>
         <module>sport-tutor-teaching</module>
         <module>sport-tutor-resource</module>

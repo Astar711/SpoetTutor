@@ -1,0 +1,52 @@
+{
+  "syntheticSlots": 100000,
+  "entries": 1200,
+  "watches": 201,
+  "concurrency": 1,
+  "warmups": 5,
+  "samples": 30,
+  "results": {
+    "dashboard?includeTrade=false": {
+      "p50": 35.75,
+      "p95": 44.92,
+      "p99": 56,
+      "bytes": 448951
+    },
+    "dashboard?includeTrade=false&includeBooking=false": {
+      "p50": 21.8,
+      "p95": 28.02,
+      "p99": 35.29,
+      "bytes": 2753
+    },
+    "booking/slots?from=2042-01-01&limit=20": {
+      "p50": 9.75,
+      "p95": 14.84,
+      "p99": 16.64,
+      "bytes": 8288
+    },
+    "booking/entries?window=UPCOMING&limit=20": {
+      "p50": 12.73,
+      "p95": 17.7,
+      "p99": 24.88,
+      "bytes": 7068
+    },
+    "booking/slots?from=2069-05-18&to=2069-05-18": {
+      "p50": 9.8,
+      "p95": 14.32,
+      "p99": 16.51,
+      "bytes": 4189
+    },
+    "booking/slots?from=2042-01-01&limit=20&cursor=2069-05-16T17%3A00~100980": {
+      "p50": 9.95,
+      "p95": 14.96,
+      "p99": 16.38,
+      "bytes": 8349
+    },
+    "booking/entries/1/alternatives?limit=2&from=2042-01-01": {
+      "p50": 15.9,
+      "p95": 24.03,
+      "p99": 26,
+      "bytes": 872
+    }
+  }
+}

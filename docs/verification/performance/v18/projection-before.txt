@@ -1,0 +1,114 @@
+First page
+-> Limit: 21 row(s)  (actual time=460..460 rows=21 loops=1)
+    -> Sort: s.`starts`, s.id, limit input to 21 row(s) per chunk  (actual time=460..460 rows=21 loops=1)
+        -> Stream results  (cost=4074 rows=3112) (actual time=153..443 rows=100000 loops=1)
+            -> Filter: ((s.request_id is null) or (p.kind = 'GROUP') or (c.parent = 2))  (cost=4074 rows=3112) (actual time=153..262 rows=100000 loops=1)
+                -> Nested loop left join  (cost=4074 rows=3112) (actual time=153..256 rows=100000 loops=1)
+                    -> Nested loop left join  (cost=2207 rows=3112) (actual time=153..241 rows=100000 loops=1)
+                        -> Left hash join (v.id = s.venue)  (cost=339 rows=3112) (actual time=152..224 rows=100000 loops=1)
+                            -> Inner hash join (p.id = s.product)  (cost=15872 rows=1556) (actual time=152..214 rows=100000 loops=1)
+                                -> Filter: (p.`active` = 1)  (cost=0.00857 rows=1) (actual time=0.0243..0.0275 rows=4 loops=1)
+                                    -> Table scan on p  (cost=0.00857 rows=4) (actual time=0.0219..0.0246 rows=4 loops=1)
+                                -> Hash
+                                    -> Nested loop inner join  (cost=15197 rows=6225) (actual time=58.9..130 rows=100000 loops=1)
+                                        -> Inner hash join (t.id = s.coach)  (cost=12707 rows=24898) (actual time=58.8..102 rows=100000 loops=1)
+                                            -> Filter: (t.`active` = 1)  (cost=0.00359 rows=1) (actual time=0.018..0.0229 rows=1 loops=1)
+                                                -> Table scan on t  (cost=0.00359 rows=1) (actual time=0.0158..0.0206 rows=1 loops=1)
+                                            -> Hash
+                                                -> Filter: ((s.series_id = s.id) and (s.`starts` >= TIMESTAMP'2042-01-01 00:00:00') and (s.`status` <> 'VOID') and (s.`starts` > <cache>(now())) and ((s.deadline is null) or (s.deadline > <cache>(now())) or (s.`status` = 'FORMED')) and (s.coach is not null))  (cost=10128 rows=24898) (actual time=0.0518..38.9 rows=100000 loops=1)
+                                                    -> Table scan on s  (cost=10128 rows=99593) (actual time=0.0305..27.3 rows=100009 loops=1)
+                                        -> Filter: (a.enabled = 1)  (cost=11e-6 rows=0.25) (actual time=137e-6..188e-6 rows=1 loops=100000)
+                                            -> Single-row index lookup on a using PRIMARY (id=s.coach)  (cost=11e-6 rows=1) (actual time=56.8e-6..74.3e-6 rows=1 loops=100000)
+                            -> Hash
+                                -> Table scan on v  (cost=0.00452 rows=2) (actual time=0.00552..0.00724 rows=2 loops=1)
+                        -> Single-row index lookup on r using PRIMARY (id=s.request_id)  (cost=0.125 rows=1) (actual time=68.5e-6..68.5e-6 rows=0 loops=100000)
+                    -> Single-row index lookup on c using PRIMARY (id=r.child)  (cost=0.125 rows=1) (actual time=60.9e-6..60.9e-6 rows=0 loops=100000)
+
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #2 was resolved in SELECT #1
+
+Alternatives
+-> Limit: 33 row(s)  (actual time=641..641 rows=33 loops=1)
+    -> Sort: s.`starts`, s.id, limit input to 33 row(s) per chunk  (actual time=641..641 rows=33 loops=1)
+        -> Stream results  (cost=69 rows=125) (actual time=2.48..628 rows=98800 loops=1)
+            -> Filter: ((s.request_id is null) or false or (c.parent = 2))  (cost=69 rows=125) (actual time=2.46..455 rows=98800 loops=1)
+                -> Nested loop left join  (cost=69 rows=125) (actual time=2.46..447 rows=98800 loops=1)
+                    -> Nested loop left join  (cost=40.9 rows=125) (actual time=2.46..430 rows=98800 loops=1)
+                        -> Left hash join (v.id = s.venue)  (cost=12.9 rows=125) (actual time=2.46..411 rows=98800 loops=1)
+                            -> Filter: ((s.coach = 3) and (s.product = 1) and (s.`starts` >= TIMESTAMP'2042-01-01 00:00:00') and (s.`status` <> 'VOID') and (s.id <> 1001) and (s.request_id is null) and (s.`starts` > <cache>(now())) and (s.`status` in ('OPEN','FORMED')) and (s.venue <=> 1) and ((select #3) < s.capacity) and (coalesce((select #4),(select #5),1) = 1))  (cost=10128 rows=62.3) (actual time=2.44..395 rows=98800 loops=1)
+                                -> Table scan on s  (cost=10128 rows=99593) (actual time=0.0519..31.9 rows=100009 loops=1)
+                                -> Select #3 (subquery in condition; dependent)
+                                    -> Aggregate: count(0)  (cost=0.39 rows=1) (actual time=0.00105..0.00107 rows=1 loops=99999)
+                                        -> Filter: (x.state not in ('LEAVE','CANCEL','MOVED'))  (cost=0.32 rows=0.7) (actual time=942e-6..944e-6 rows=0.012 loops=99999)
+                                            -> Covering index lookup on x using slot (slot=s.id)  (cost=0.32 rows=1) (actual time=867e-6..869e-6 rows=0.012 loops=99999)
+                                -> Select #4 (subquery in condition; dependent)
+                                    -> Limit: 1 row(s)  (cost=0.255 rows=0.05) (actual time=740e-6..740e-6 rows=0 loops=98800)
+                                        -> Filter: ((w.state = 'OFFER') and (w.expires > <cache>(now())))  (cost=0.255 rows=0.05) (actual time=657e-6..657e-6 rows=0 loops=98800)
+                                            -> Index lookup on w using slot (slot=s.id)  (cost=0.255 rows=1) (actual time=585e-6..585e-6 rows=0.00203 loops=98800)
+                                -> Select #5 (subquery in condition; dependent)
+                                    -> Limit: 1 row(s)  (cost=0.255 rows=1) (actual time=0.00101..0.00101 rows=0 loops=98800)
+                                        -> Sort: w.turn_no, w.created_at, w.id, limit input to 1 row(s) per chunk  (cost=0.255 rows=1) (actual time=928e-6..928e-6 rows=0 loops=98800)
+                                            -> Filter: (w.state = 'WAIT')  (cost=0.255 rows=1) (actual time=672e-6..672e-6 rows=0 loops=98800)
+                                                -> Index lookup on w using slot (slot=s.id)  (cost=0.255 rows=1) (actual time=600e-6..600e-6 rows=0.00203 loops=98800)
+                            -> Hash
+                                -> Table scan on v  (cost=0.0108 rows=2) (actual time=0.0056..0.00613 rows=2 loops=1)
+                        -> Single-row index lookup on r using PRIMARY (id=s.request_id)  (cost=0.126 rows=1) (actual time=70.9e-6..70.9e-6 rows=0 loops=98800)
+                    -> Single-row index lookup on c using PRIMARY (id=r.child)  (cost=0.126 rows=1) (actual time=66.8e-6..66.8e-6 rows=0 loops=98800)
+
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #2 was resolved in SELECT #1
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #3 was resolved in SELECT #1
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #4 was resolved in SELECT #1
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #5 was resolved in SELECT #1
+
+Last date
+-> Limit: 21 row(s)  (cost=62420 rows=21) (actual time=34.6..34.6 rows=10 loops=1)
+    -> Nested loop inner join  (cost=62420 rows=6225) (actual time=34.6..34.6 rows=10 loops=1)
+        -> Nested loop inner join  (cost=59930 rows=24898) (actual time=34.6..34.6 rows=10 loops=1)
+            -> Nested loop left join  (cost=49970 rows=99593) (actual time=34.6..34.6 rows=10 loops=1)
+                -> Nested loop left join  (cost=40009 rows=99593) (actual time=34.6..34.6 rows=10 loops=1)
+                    -> Nested loop left join  (cost=30049 rows=99593) (actual time=34.5..34.6 rows=10 loops=1)
+                        -> Nested loop inner join  (cost=20088 rows=99593) (actual time=34.5..34.5 rows=10 loops=1)
+                            -> Sort: s.`starts`, s.id  (cost=10128 rows=99593) (actual time=34.5..34.5 rows=10 loops=1)
+                                -> Filter: ((s.series_id = s.id) and (s.`starts` >= TIMESTAMP'2042-01-01 00:00:00') and (s.`status` <> 'VOID') and (s.`starts` >= TIMESTAMP'2069-05-18 00:00:00') and (s.`starts` < TIMESTAMP'2069-05-19 00:00:00') and (s.`starts` > <cache>(now())) and ((s.deadline is null) or (s.deadline > <cache>(now())) or (s.`status` = 'FORMED')) and (s.coach is not null) and (s.product is not null))  (cost=10128 rows=99593) (actual time=34.5..34.5 rows=10 loops=1)
+                                    -> Table scan on s  (cost=10128 rows=99593) (actual time=0.0233..26.8 rows=100009 loops=1)
+                            -> Filter: (t.`active` = 1)  (cost=0.27 rows=1) (actual time=0.0014..0.00145 rows=1 loops=10)
+                                -> Single-row index lookup on t using PRIMARY (id=s.coach)  (cost=0.27 rows=1) (actual time=0.00123..0.00125 rows=1 loops=10)
+                        -> Single-row index lookup on v using PRIMARY (id=s.venue)  (cost=0.27 rows=1) (actual time=496e-6..515e-6 rows=1 loops=10)
+                    -> Single-row index lookup on r using PRIMARY (id=s.request_id)  (cost=0.27 rows=1) (actual time=254e-6..254e-6 rows=0 loops=10)
+                -> Single-row index lookup on c using PRIMARY (id=r.child)  (cost=0.27 rows=1) (actual time=233e-6..233e-6 rows=0 loops=10)
+            -> Filter: ((p.`active` = 1) and ((s.request_id is null) or (p.kind = 'GROUP') or (c.parent = 2)))  (cost=0.255 rows=0.25) (actual time=605e-6..662e-6 rows=1 loops=10)
+                -> Single-row index lookup on p using PRIMARY (id=s.product)  (cost=0.255 rows=1) (actual time=461e-6..480e-6 rows=1 loops=10)
+        -> Filter: (a.enabled = 1)  (cost=0.27 rows=0.25) (actual time=538e-6..597e-6 rows=1 loops=10)
+            -> Single-row index lookup on a using PRIMARY (id=s.coach)  (cost=0.27 rows=1) (actual time=438e-6..458e-6 rows=1 loops=10)
+-> Select #2 (subquery in projection; dependent)
+    -> Aggregate: count(0)  (cost=0.39 rows=1) (actual time=0.00165..0.00169 rows=1 loops=10)
+        -> Filter: (x.state not in ('LEAVE','CANCEL','MOVED'))  (cost=0.32 rows=0.7) (actual time=0.00141..0.00141 rows=0 loops=10)
+            -> Covering index lookup on x using slot (slot=s.id)  (cost=0.32 rows=1) (actual time=0.0013..0.0013 rows=0 loops=10)
+
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #2 was resolved in SELECT #1
+
+Deep page
+-> Limit: 21 row(s)  (cost=62415 rows=21) (actual time=36.1..36.2 rows=20 loops=1)
+    -> Nested loop inner join  (cost=62415 rows=6225) (actual time=36.1..36.2 rows=20 loops=1)
+        -> Nested loop inner join  (cost=59925 rows=24898) (actual time=36.1..36.1 rows=20 loops=1)
+            -> Nested loop left join  (cost=49966 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                -> Nested loop left join  (cost=40006 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                    -> Nested loop left join  (cost=30047 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                        -> Nested loop inner join  (cost=20087 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                            -> Sort: s.`starts`, s.id  (cost=10128 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                                -> Filter: ((s.series_id = s.id) and (s.`starts` >= TIMESTAMP'2042-01-01 00:00:00') and (s.`status` <> 'VOID') and ((s.`starts` > TIMESTAMP'2069-05-16 17:00:00') or ((s.`starts` = TIMESTAMP'2069-05-16 17:00:00') and (s.id > 100980))) and (s.`starts` > <cache>(now())) and ((s.deadline is null) or (s.deadline > <cache>(now())) or (s.`status` = 'FORMED')) and (s.coach is not null) and (s.product is not null))  (cost=10128 rows=99593) (actual time=36.1..36.1 rows=20 loops=1)
+                                    -> Table scan on s  (cost=10128 rows=99593) (actual time=0.0271..26.5 rows=100009 loops=1)
+                            -> Filter: (t.`active` = 1)  (cost=0.35 rows=1) (actual time=750e-6..799e-6 rows=1 loops=20)
+                                -> Single-row index lookup on t using PRIMARY (id=s.coach)  (cost=0.35 rows=1) (actual time=640e-6..656e-6 rows=1 loops=20)
+                        -> Single-row index lookup on v using PRIMARY (id=s.venue)  (cost=0.35 rows=1) (actual time=288e-6..304e-6 rows=1 loops=20)
+                    -> Single-row index lookup on r using PRIMARY (id=s.request_id)  (cost=0.35 rows=1) (actual time=207e-6..207e-6 rows=0 loops=20)
+                -> Single-row index lookup on c using PRIMARY (id=r.child)  (cost=0.35 rows=1) (actual time=141e-6..141e-6 rows=0 loops=20)
+            -> Filter: ((p.`active` = 1) and ((s.request_id is null) or (p.kind = 'GROUP') or (c.parent = 2)))  (cost=0.275 rows=0.25) (actual time=401e-6..452e-6 rows=1 loops=20)
+                -> Single-row index lookup on p using PRIMARY (id=s.product)  (cost=0.275 rows=1) (actual time=261e-6..278e-6 rows=1 loops=20)
+        -> Filter: (a.enabled = 1)  (cost=0.35 rows=0.25) (actual time=367e-6..421e-6 rows=1 loops=20)
+            -> Single-row index lookup on a using PRIMARY (id=s.coach)  (cost=0.35 rows=1) (actual time=268e-6..288e-6 rows=1 loops=20)
+-> Select #2 (subquery in projection; dependent)
+    -> Aggregate: count(0)  (cost=0.39 rows=1) (actual time=0.0015..0.00153 rows=1 loops=20)
+        -> Filter: (x.state not in ('LEAVE','CANCEL','MOVED'))  (cost=0.32 rows=0.7) (actual time=0.00135..0.00135 rows=0 loops=20)
+            -> Covering index lookup on x using slot (slot=s.id)  (cost=0.32 rows=1) (actual time=0.00127..0.00127 rows=0 loops=20)
+
+Note	1276	Field or reference 'sporttutor.s.id' of SELECT #2 was resolved in SELECT #1

@@ -1,8 +1,10 @@
 # Requires the matching QA build on port 18080. The temporary second JVM shares the QA stores.
+param([string]$ApplicationJar="$PSScriptRoot/../backend/sport-tutor-app/target/sport-tutor-app-0.1.0-SNAPSHOT.jar")
 $ErrorActionPreference='Stop'
+if(Get-NetTCPConnection -LocalPort 18081 -State Listen -ErrorAction SilentlyContinue){throw 'Second QA port in use'}
 . "$PSScriptRoot/qa.ps1"
 if((Invoke-RestMethod 'http://127.0.0.1:18080/actuator/health').status -ne 'UP'){throw 'Start QA first'}
-$jar=(Resolve-Path "$PSScriptRoot/../backend/sport-tutor-app/target/sport-tutor-app-0.1.0-SNAPSHOT.jar").Path
+$jar=(Resolve-Path -LiteralPath $ApplicationJar).Path
 $env:SERVER_PORT='18081'
 $svc=Start-Process "$env:JAVA_HOME/bin/java.exe" -ArgumentList @('-Xmx384m','-jar',('"' + $jar + '"')) -WindowStyle Hidden -RedirectStandardOutput "$PSScriptRoot/../logs/qa-second.log" -RedirectStandardError "$PSScriptRoot/../logs/qa-second-error.log" -PassThru
 try {

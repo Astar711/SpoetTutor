@@ -3,7 +3,7 @@ package com.sporttutor.ops;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sporttutor.core.*;
-import com.sporttutor.trade.Benefits;
+import com.sporttutor.trade.internal.passbook.domain.VenueAllowance;
 import java.math.BigDecimal;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -58,7 +58,7 @@ class ControlTest {
   @Test
   void boundedCapabilities() {
     for (String kind : List.of("CAMPUS", "ADMIN", "COACH", "FINANCE")) {
-      var actor = new Actor(1, kind, 2L, Set.copyOf(Policies.catalog(kind).keySet()));
+      var actor = new Actor(1, kind, 2L, Set.copyOf(com.sporttutor.member.api.StaffRights.catalog(kind).keySet()));
       assertFalse(actor.root());
       for (String op :
           List.of("account", "authorize", "unknown", "policy", "accountState", "threshold"))
@@ -68,12 +68,10 @@ class ControlTest {
 
   @Test
   void venueAllowanceHasNoCashValue() {
-    var pass =
-        new Fields(Map.of("eligible_venues", "1,10", "venue_credit", 50, "eligible_grades", "A,B"));
-    var c = new Fields(Map.of("grade", "B"));
-    assertEquals(
-        BigDecimal.ZERO, Benefits.venue(pass, new Fields(Map.of("venue", 10)), c, BigDecimal.TEN));
-    assertThrows(
-        Fault.class, () -> Benefits.venue(pass, new Fields(Map.of("venue", 2)), c, BigDecimal.TEN));
+    var terms = new VenueAllowance("1,10", "A,B", false, BigDecimal.valueOf(50));
+    assertEquals(BigDecimal.ZERO, terms.fee("10", "B", BigDecimal.TEN));
+    assertThrows(Fault.class, () -> terms.fee("2", "B", BigDecimal.TEN));
+    assertThrows(Fault.class, () -> terms.fee("1", "C", BigDecimal.TEN));
+    assertEquals(BigDecimal.TEN, terms.fee("1", "B", BigDecimal.valueOf(60)));
   }
 }

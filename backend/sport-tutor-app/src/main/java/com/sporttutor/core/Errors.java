@@ -15,6 +15,7 @@ public class Errors {
         switch (ex) {
           case Fault f -> f;
           case DataIntegrityViolationException e -> new Fault(409, "记录冲突，请勿重复操作");
+          case org.springframework.beans.TypeMismatchException e -> new Fault(400, "参数格式不正确");
           case IllegalArgumentException e -> new Fault(400, "参数格式不正确");
           case DateTimeException e -> new Fault(400, "日期格式不正确");
           case org.springframework.http.converter.HttpMessageNotReadableException e ->

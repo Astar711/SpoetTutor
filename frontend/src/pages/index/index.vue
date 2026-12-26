@@ -1,6 +1,21 @@
 <script setup>
-import { ref, computed, onMounted } from "vue";
-import { roles, menus, kinds, estimate, yuan, can, visible } from "../../model";
+import DirectoryBoard from "./DirectoryBoard.vue";
+import { directories, directoryCommand } from "../../directory";
+
+import FinanceBoard from "./FinanceBoard.vue";
+import FinanceSummary from "./FinanceSummary.vue";
+import { financeCommand } from "../../finance";
+import TeachingBoard from "./TeachingBoard.vue";
+import { teachingCommand } from "../../teaching";
+import PassBoard from "./PassBoard.vue";
+import PassSelector from "./PassSelector.vue";
+import { passCommand } from "../../passes";
+import { tradeCommand } from "../../orders";
+import OrderBoard from "./OrderBoard.vue";
+import BookingBoard from "./BookingBoard.vue";
+import { bookingCommand } from "../../booking";
+import { ref, computed, onMounted, watch } from "vue";
+import { roles, menus, yuan, can, visible } from "../../model";
 import { forms, titles } from "../../forms";
 import { cards, actions } from "../../catalog";
 import { session, nonce, request, image, locked } from "../../api";
@@ -13,7 +28,6 @@ const data = ref({}),
   dialog = ref(null);
 const trial = ref(null);
 const search = ref(""),
-  filter = ref(""),
   register = ref(false),
   suggestion = ref("");
 const auth = ref({
@@ -29,14 +43,38 @@ const menu = computed(
       ?.split(" ")
       .filter((name) => visible(data.value, name)) || [],
 );
+const directory = ref(null);
+const board = ref(null);
+const finances = ref(null);
+const overview = ref(null);
+const passBoard = ref(null);
+const calendar = ref(null);
+const teachingBoard = ref(null);
+const bookingPage = computed(() =>
+  ["选课", "排课", "课表", "排班", "候补", "总览"].includes(page.value),
+);
+const classTasks = computed(
+  () =>
+    page.value === "任务" &&
+    ["ADMIN", "COACH"].includes(data.value.me?.role) &&
+    can(data.value, "scheduleRead"),
+);
+const tradePage = computed(() => ["订单", "退款"].includes(page.value));
+let dashboardDirty = false;
+let logoutPending = false;
+function expired(e) {
+  session();
+  data.value = {};
+  page.value = "";
+  close();
+  message.value = e.message;
+}
 const entries = computed(() =>
-  cards(data.value, page.value).filter(
-    (x) =>
-      (!filter.value || x.label === filter.value) &&
-      [x.title, x.body, x.label]
-        .join(" ")
-        .toLowerCase()
-        .includes(search.value.trim().toLowerCase()),
+  cards(data.value, page.value).filter((x) =>
+    [x.title, x.body, x.label]
+      .join(" ")
+      .toLowerCase()
+      .includes(search.value.trim().toLowerCase()),
   ),
 );
 const tools = computed(() =>
@@ -47,17 +85,40 @@ const fields = computed(() =>
     ? forms(data.value, dialog.value.op, form.value, dialog.value.row)
     : [],
 );
-const quote = computed(() => {
+const quote = ref(null);
+const selection = computed(() => {
+  if (dialog.value?.op !== "order") return null;
   const v = form.value;
-  return dialog.value?.op === "order"
-    ? estimate(
-        dialog.value.row,
-        data.value.passes?.find((x) => x.id === v.pass_id),
-        data.value.coupons?.find((x) => x.id === v.coupon),
-        data.value.offers?.find((x) => x.id === v.offer_id),
-      )
-    : null;
+  return Object.fromEntries(
+    ["child", "product", "slot", "pass_id", "coupon", "offer_id"]
+      .filter((key) => v[key])
+      .map((key) => [key, String(v[key])]),
+  );
 });
+watch(
+  selection,
+  (input, previous, onCleanup) => {
+    quote.value = null;
+    if (!input) return;
+    message.value = "";
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const result = await request("orders/quotes", input);
+        if (current) quote.value = result;
+      } catch (e) {
+        if (!current) return;
+        if (e.status === 401) expired(e);
+        else message.value = e.message;
+      }
+    }, 120);
+    onCleanup(() => {
+      current = false;
+      clearTimeout(timer);
+    });
+  },
+  { flush: "sync" },
+);
 const submitLabel = computed(() => {
   const op = dialog.value?.op;
   if (op === "requestClosure")
@@ -77,21 +138,9 @@ const submitLabel = computed(() => {
       : "试算退款";
   return op === "order" ? "确认下单" : "确认";
 });
-const metrics = computed(() => {
-  const d = data.value;
-  return [
-    ["净收款", yuan(d.totals?.net)],
-    ["日常支出", yuan(d.totals?.costs)],
-    ["待退审核", d.totals?.pending || 0],
-    [
-      "对账差异",
-      (d.reconciliation?.length || 0) + (d.differences?.length || 0),
-    ],
-  ];
-});
 function go(tab) {
   page.value = tab;
-  filter.value = "";
+  if (dashboardDirty && !tradePage.value) run(refresh);
   search.value = "";
   message.value = "";
   suggestion.value = "";
@@ -138,10 +187,18 @@ async function run(fn) {
     message.value = e.message;
   } finally {
     busy.value = false;
+    // A refresh can overlap the first tap on logout. Process it after the in-flight call.
+    if (logoutPending) {
+      logoutPending = false;
+      if (data.value.me) logout();
+    }
   }
 }
 async function refresh() {
-  const d = await request("dashboard");
+  const d = await request(
+    "dashboard?includeTrade=false&includeBooking=false&includePasses=false&includeTeaching=false&includeFinance=false&includeResources=false&includeMarketing=false&includeSupport=false",
+  );
+  dashboardDirty = false;
   if (locked && d.me.role !== locked) {
     session();
     throw new Error("请使用对应身份登录");
@@ -149,6 +206,19 @@ async function refresh() {
   data.value = d;
   if (d.closure?.[0]?.state === "REQUEST" && !page.value) go("隐私");
   if (!menu.value.includes(page.value)) go(menu.value[0]);
+}
+async function refreshPage() {
+  if (finances.value)
+    return Promise.all([finances.value.reload(), overview.value?.reload()]);
+  if (tradePage.value) return board.value?.reload();
+  if (page.value === "课时卡") return passBoard.value?.reload();
+  await refresh();
+  await Promise.all([
+    calendar.value?.reload(),
+    directory.value?.reload(),
+    teachingBoard.value?.reload(),
+    overview.value?.reload(),
+  ]);
 }
 function login(values) {
   // uni-app H5 throttles v-model input. Use the synchronous form snapshot on submit.
@@ -165,6 +235,10 @@ function login(values) {
   });
 }
 function logout() {
+  if (busy.value) {
+    logoutPending = true;
+    return;
+  }
   run(async () => {
     await request("logout", {});
     session();
@@ -185,6 +259,12 @@ function toggleRight(key) {
   else rights.add(key);
   form.value.rights = [...rights].join(",");
 }
+function choosePass(id) {
+  form.value.pass_id = id;
+  delete form.value.offer_id;
+  delete form.value.coupon;
+  defaults();
+}
 function select(field, e) {
   form.value[field.key] = field.options[e.detail.value].id;
   if (field.key === "role" || field.key === "restricted") {
@@ -201,7 +281,10 @@ function select(field, e) {
     delete form.value.pass_id;
     delete form.value.coupon;
   }
-  if (field.key === "kind") delete form.value.resource_id;
+  if (field.key === "kind") {
+    delete form.value.resource_id;
+    if (dialog.value.op === "record") delete form.value.standard_id;
+  }
   defaults();
 }
 function open(op, row = {}, title = "", args = {}) {
@@ -278,22 +361,42 @@ function save() {
     if (op === "refund") {
       if (!trial.value || trial.value.input !== payload.units) {
         trial.value = {
-          ...(await request("refund-preview", payload)),
+          ...(await request("orders/" + payload.id + "/refund-preview", {
+            units: payload.units,
+          })),
           input: payload.units,
         };
         return;
       }
       payload.expected = trial.value.amount;
     }
-    if (quote.value) payload.expected = quote.value.total;
-    await request("commands/" + op, payload, key);
+    if (op === "order") {
+      if (!quote.value) throw new Error("请等待报价");
+      await request(
+        "orders",
+        { ...selection.value, expected: Number(quote.value.total).toFixed(2) },
+        key,
+      );
+    } else {
+      const [path, body] =
+        directoryCommand(op, payload) ||
+        financeCommand(op, payload) ||
+        teachingCommand(op, payload) ||
+        passCommand(op, payload) ||
+        bookingCommand(op, payload) ||
+        tradeCommand(op, payload);
+      await request(path, body, key);
+    }
     close();
     if (op === "order") go("订单");
     if (op === "schedule") go("排课");
     if (op === "watch") go("候补");
     if (op === "submitTask") go("成长");
     if (op === "assign") go("任务");
-    await refresh();
+    if (tradePage.value) {
+      dashboardDirty = true;
+      if (op !== "order") await board.value?.reload();
+    } else await refreshPage();
     uni.showToast({ icon: "success", title: "操作成功" });
   });
 }
@@ -453,7 +556,7 @@ onMounted(() =>
             >
               导出订单
             </button>
-            <button class="light" @click="run(refresh)">刷新</button>
+            <button class="light" @click="run(refreshPage)">刷新</button>
             <button
               class="light"
               v-if="page === '收支' && can(data, 'cashExport')"
@@ -484,55 +587,109 @@ onMounted(() =>
           <view class="track"></view><view class="track inner"></view
           ><view class="ball"></view>
         </view>
-        <view v-if="page === '总览' || page === '收支'" class="metrics">
-          <view v-for="m in metrics" :key="m[0]" class="metric"
-            ><view class="sub">{{ m[0] }}</view
-            >{{ m[1] }}</view
-          >
-        </view>
-        <view v-if="suggestion" class="notice">{{ suggestion }}</view>
-        <view v-if="page === '选课'" class="choices">
-          <text class="pill" :class="{ selected: !filter }" @click="filter = ''"
-            >全部</text
-          >
-          <text
-            class="pill"
-            v-for="k in kinds"
-            :key="k"
-            :class="{ selected: filter === k }"
-            @click="filter = k"
-            >{{ k }}</text
-          >
-        </view>
-        <input
-          class="search"
-          v-model="search"
-          placeholder="搜索名称、日期、教练或场地"
+        <FinanceSummary
+          v-if="
+            (page === '总览' || page === '收支') && can(data, 'financeRead')
+          "
+          ref="overview"
+          :key="'summary-' + page"
+          :show-liability="page === '收支'"
+          @expired="expired"
         />
+        <view v-if="suggestion" class="notice">{{ suggestion }}</view>
         <view v-if="message && !dialog" class="error">{{ message }}</view>
-        <view class="grid">
-          <view class="card" v-for="(item, index) in entries" :key="index">
-            <view class="line"
-              ><text class="badge">{{ item.label }}</text
-              ><text class="money">{{ item.amount }}</text></view
-            >
-            <view class="name">{{ item.title }}</view>
-            <view class="description">{{ item.body }}</view>
-            <view v-if="item.buttons.length" class="buttons foot">
-              <button
-                class="light"
-                v-for="action in item.buttons"
-                :key="action.text"
-                @click="open(action.op, item.row, action.text, action.args)"
+        <BookingBoard
+          v-if="bookingPage"
+          :key="page"
+          ref="calendar"
+          :tab="page"
+          :data="data"
+          @action="open"
+          @expired="expired"
+        />
+        <DirectoryBoard
+          v-else-if="directories[page]"
+          ref="directory"
+          :key="page"
+          :data="data"
+          :tab="page"
+          @action="open"
+          @expired="expired"
+        />
+        <FinanceBoard
+          v-else-if="['结算', '收支', '对账'].includes(page)"
+          ref="finances"
+          :key="page"
+          :data="data"
+          :tab="page"
+          @action="open"
+          @expired="expired"
+        />
+        <PassBoard
+          v-else-if="page === '课时卡'"
+          ref="passBoard"
+          :data="data"
+          @action="open"
+          @expired="expired"
+        />
+        <OrderBoard
+          v-else-if="tradePage"
+          :key="page"
+          ref="board"
+          :tab="page"
+          :data="data"
+          @action="open"
+          @expired="expired"
+        />
+        <template v-else-if="page === '成长' || page === '任务'">
+          <TeachingBoard
+            :key="page"
+            ref="teachingBoard"
+            :collection="page === '成长' ? 'records' : 'assignments'"
+            :data="data"
+            @action="open"
+            @expired="expired"
+          />
+          <BookingBoard
+            v-if="classTasks"
+            ref="calendar"
+            tab="班级教学"
+            :data="data"
+            @action="open"
+            @expired="expired"
+          />
+        </template>
+        <template v-else>
+          <input
+            class="search"
+            v-model="search"
+            placeholder="搜索名称、日期、教练或场地"
+          />
+
+          <view class="grid">
+            <view class="card" v-for="(item, index) in entries" :key="index">
+              <view class="line"
+                ><text class="badge">{{ item.label }}</text
+                ><text class="money">{{ item.amount }}</text></view
               >
-                {{ action.text }}
-              </button>
+              <view class="name">{{ item.title }}</view>
+              <view class="description">{{ item.body }}</view>
+              <view v-if="item.buttons.length" class="buttons foot">
+                <button
+                  class="light"
+                  v-for="action in item.buttons"
+                  :key="action.text"
+                  @click="open(action.op, item.row, action.text, action.args)"
+                >
+                  {{ action.text }}
+                </button>
+              </view>
             </view>
           </view>
-        </view>
-        <view v-if="!entries.length" class="empty">{{
-          search ? "没有匹配的记录" : "暂无记录"
-        }}</view>
+          <view v-if="!entries.length" class="empty">{{
+            search ? "没有匹配的记录" : "暂无记录"
+          }}</view>
+        </template>
       </view>
       <view v-if="dialog" class="overlay" @click.self="close">
         <view class="panel">
@@ -543,6 +700,22 @@ onMounted(() =>
           <view class="sub">{{
             dialog.row.name || dialog.row.title || dialog.row.student || ""
           }}</view>
+          <view
+            v-if="
+              ['bill', 'confirmBill', 'payBill'].includes(dialog.op) &&
+              dialog.row.period
+            "
+            class="notice"
+          >
+            {{ dialog.row.teacher }} · {{ dialog.row.period }} · 第
+            {{ dialog.row.revision }} 版 · {{ yuan(dialog.row.total) }}
+            <view v-if="dialog.op === 'bill'"
+              >重算会纳入新调整，保留原底薪，并交给教练重新核对。</view
+            >
+            <view v-if="dialog.op === 'payBill'"
+              >仅登记已完成的线下发放，请核对金额和凭证。</view
+            >
+          </view>
           <view v-if="dialog.op === 'requestClosure'" class="notice">
             <view v-if="!trial"
               >先检查未完业务。提交申请会退出全部设备，冷静期内可登录撤回，审核通过后资料无法恢复。</view
@@ -580,6 +753,28 @@ onMounted(() =>
                 >{{ label }}</text
               >
             </view>
+            <TeachingBoard
+              v-else-if="
+                field.key === 'standard_id' ||
+                (field.key === 'child' &&
+                  ['record', 'assign'].includes(dialog.op))
+              "
+              :collection="
+                field.key === 'standard_id' ? 'standards' : 'learners'
+              "
+              :value="form[field.key]"
+              :data="data"
+              @pick="form[field.key] = $event"
+              @expired="expired"
+            />
+            <PassSelector
+              v-else-if="field.key === 'pass_id'"
+              :child="form.child"
+              :slot="form.slot"
+              :value="form.pass_id"
+              @pick="choosePass"
+              @expired="expired"
+            />
             <picker
               v-else-if="field.options"
               :range="field.options"
@@ -626,9 +821,11 @@ onMounted(() =>
             }}<view>注意事项　{{ trial.caution || "未填" }}</view></view
           >
           <view v-if="quote" class="notice"
-            >教学或升级 ¥{{ quote.lesson }}　场地 ¥{{ quote.fee }}　优惠 ¥{{
-              quote.discount
-            }}<view class="name">应付 ¥{{ quote.total }}</view
+            >教学或升级 ¥{{ Number(quote.lesson).toFixed(2) }}　场地 ¥{{
+              Number(quote.fee).toFixed(2)
+            }}　优惠 ¥{{ Number(quote.discount).toFixed(2)
+            }}<view class="name"
+              >应付 ¥{{ Number(quote.total).toFixed(2) }}</view
             >提前
             {{ dialog.row.cancel_hours }} 小时退改，已成团请联系客服。</view
           >
@@ -638,7 +835,11 @@ onMounted(() =>
             }}</view
           >
           <view class="error" v-if="message">{{ message }}</view>
-          <button class="primary full" :disabled="busy" @click="save">
+          <button
+            class="primary full"
+            :disabled="busy || (dialog.op === 'order' && !quote)"
+            @click="save"
+          >
             {{ submitLabel }}
           </button>
         </view>

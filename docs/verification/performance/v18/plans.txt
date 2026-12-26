@@ -1,0 +1,11 @@
+-> Limit/Offset: 20/99980 row(s)  (cost=9991 rows=0) (actual time=21.6..21.6 rows=20 loops=1)
+    -> Filter: ((booking_slot.coach = 3) and (booking_slot.`starts` >= TIMESTAMP'2042-01-01 00:00:00'))  (cost=9991 rows=49796) (actual time=0.159..19.1 rows=100000 loops=1)
+        -> Covering index range scan on booking_slot using coach over (coach = 3 AND '2042-01-01 00:00:00' <= starts)  (cost=9991 rows=49796) (actual time=0.143..12.1 rows=100000 loops=1)
+
+-> Limit: 20 row(s)  (cost=4.47 rows=20) (actual time=0.0288..0.0318 rows=20 loops=1)
+    -> Filter: ((booking_slot.coach = 3) and ((booking_slot.`starts` > TIMESTAMP'2069-05-16 17:00:00') or ((booking_slot.`starts` = TIMESTAMP'2069-05-16 17:00:00') and (booking_slot.id > 100980))))  (cost=4.47 rows=21) (actual time=0.0282..0.0305 rows=20 loops=1)
+        -> Covering index range scan on booking_slot using coach over (coach = 3 AND starts = '2069-05-16 17:00:00' AND 100980 < id) OR (coach = 3 AND '2069-05-16 17:00:00' < starts)  (cost=4.47 rows=21) (actual time=0.0269..0.0279 rows=20 loops=1)
+
+-> Limit: 21 row(s)  (cost=4.68 rows=21) (actual time=0.0524..0.0572 rows=21 loops=1)
+    -> Filter: ((booking_watch.`owner` = 2) and ((booking_watch.created_at < TIMESTAMP'2039-01-01 00:00:00') or ((booking_watch.created_at = TIMESTAMP'2039-01-01 00:00:00') and (booking_watch.id < 22))))  (cost=4.68 rows=22) (actual time=0.052..0.056 rows=21 loops=1)
+        -> Covering index range scan on booking_watch using idx_watch_owner_time over (owner = 2 AND NULL < created_at < '2039-01-01 00:00:00.000') OR (owner = 2 AND created_at = '2039-01-01 00:00:00.000' AND id < 22) (reverse)  (cost=4.68 rows=22) (actual time=0.00896..0.0111 rows=21 loops=1)

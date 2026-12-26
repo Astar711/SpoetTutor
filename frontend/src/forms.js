@@ -1,4 +1,4 @@
-import { kinds, roles, day } from "./model";
+import { kinds, roles, day, can } from "./model";
 const option = (id, label) => ({ id, label });
 const choices = (map) => Object.entries(map).map(([k, v]) => option(k, v));
 const blank = option("", "不选择");
@@ -375,28 +375,8 @@ export function forms(d, op, v, row) {
     }
   } else if (op === "order") {
     child();
-    const passes = (d.passes || []).filter(
-      (x) =>
-        x.child === v.child &&
-        x.available > 0 &&
-        x.sport === row.sport &&
-        x.duration === row.duration &&
-        (!x.coach || x.coach === row.coach) &&
-        (!x.eligible_venues ||
-          x.eligible_venues.split(",").includes(row.venue)) &&
-        (!x.eligible_grades ||
-          x.eligible_grades
-            .split(",")
-            .includes(d.coaches.find((c) => c.id === row.coach)?.grade)) &&
-        x.expires > row.starts,
-    );
-    if (row.kind === "SINGLE")
-      add("pass_id", "使用课时卡", [
-        blank,
-        ...passes.map((x) =>
-          option(x.id, x.title + " · 余 " + x.available + " 次"),
-        ),
-      ]);
+    if (row.kind === "SINGLE" && can(d, "tradeRead"))
+      add("pass_id", "使用课时卡");
     const offers = (d.offers || []).filter(
       (x) =>
         x.product === v.product &&
@@ -466,14 +446,7 @@ export function forms(d, op, v, row) {
   } else if (op === "claim" && d.me.role === "ADMIN")
     add("target", "发放家庭", parents);
   else if (op === "move" || op === "makeup") {
-    const slots = d.slots.filter(
-      (x) =>
-        x.product === row.product &&
-        x.id !== row.slot &&
-        new Date(x.starts) > new Date() &&
-        x.occupied < x.capacity &&
-        (op === "makeup" || (row.coach === x.coach && row.venue === x.venue)),
-    );
+    const slots = row.targets || [];
     add(
       "slot",
       "可选课次",
@@ -493,7 +466,7 @@ export function forms(d, op, v, row) {
     child();
     add("query", "描述目标，如体能、耐力或跳远");
   } else if (op === "refund") {
-    const card = d.passes?.find((x) => x.origin === row.id);
+    const card = row.card;
     if (card)
       price(
         "units",
@@ -516,14 +489,7 @@ export function forms(d, op, v, row) {
           : { TEST: "测评", PLAN: "训练计划", REPORT: "成长报告" },
       ),
     );
-    if (v.kind === "TEST")
-      add("standard_id", "适用评分标准", [
-        blank,
-        ...list(
-          "standards",
-          (x) => x.title + " · " + x.region + " " + x.season + " / " + x.unit,
-        ),
-      ]);
+    if (v.kind === "TEST") add("standard_id", "适用评分标准");
     if (v.kind !== "TEST" || !v.standard_id) add("title", "项目或标题");
     if (v.kind === "TEST") {
       add("result", "实测成绩");
@@ -551,6 +517,7 @@ export function forms(d, op, v, row) {
     add("body", "内容");
   } else if (op === "reply") add("reply", "客服回复");
   else if (["bill", "adjust", "expense"].includes(op)) {
+    if (op === "bill" && row.id) return fields;
     if (op !== "expense") add("coach", "教练", teachers);
     else {
       add("campus", "费用校区（可留空）", [blank, ...list("campuses")]);

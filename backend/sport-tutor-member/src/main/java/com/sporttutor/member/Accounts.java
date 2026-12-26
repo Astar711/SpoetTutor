@@ -3,6 +3,7 @@ package com.sporttutor.member;
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
+import com.sporttutor.member.api.WelcomeCoupons;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,8 +17,10 @@ public class Accounts {
   private final StringRedisTemplate cache;
   private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(11);
   private final Wechat wechat;
+  private final WelcomeCoupons welcome;
 
-  public Accounts(Store db, StringRedisTemplate cache, Wechat wechat) {
+  public Accounts(Store db, StringRedisTemplate cache, Wechat wechat, WelcomeCoupons welcome) {
+    this.welcome = welcome;
     this.db = db;
     this.cache = cache;
     this.wechat = wechat;
@@ -49,24 +52,7 @@ public class Accounts {
             f.text("name", 40),
             invite);
     db.run("insert into member_role(uid,kind,campus) values(?,?,?)", uid, role, campus);
-    if (role.equals("STUDENT")) {
-      for (var item :
-          db.rows(
-              "select id from marketing_campaign where mode='NEW' and active=1 and (begins is null"
-                  + " or begins<=now()) and (target is null or target=?) and expires>now() and"
-                  + " remaining>0 order by id limit 20",
-              uid)) {
-        long id = new Fields(item).id();
-        if (db.run(
-                "update marketing_campaign set remaining=remaining-1 where id=? and active=1 and"
-                    + " remaining>0 and expires>now()",
-                id)
-            == 1) {
-          db.run("insert into marketing_coupon(owner,campaign) values(?,?)", uid, id);
-          db.notifyUser(uid, "已获得新家庭优惠券，请在优惠页查看");
-        }
-      }
-    }
+    if (role.equals("STUDENT")) welcome.grant(uid);
     return uid;
   }
 

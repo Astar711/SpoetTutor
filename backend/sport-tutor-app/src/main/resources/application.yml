@@ -35,6 +35,8 @@ spring:
     redis:
       timeout: 2s
   jackson:
+    deserialization:
+      accept-float-as-int: false
     time-zone: Asia/Shanghai
   servlet:
     multipart:

@@ -1,0 +1,38 @@
+{
+  "cards": 10000,
+  "concurrency": 1,
+  "warmups": 5,
+  "samples": 30,
+  "results": {
+    "dashboard?includeTrade=false&includeBooking=false": {
+      "p50": 33.62,
+      "p95": 55.66,
+      "p99": 60.85,
+      "bytes": 101454
+    },
+    "dashboard?includeTrade=false&includeBooking=false&includePasses=false": {
+      "p50": 26.2,
+      "p95": 56.75,
+      "p99": 67.79,
+      "bytes": 2725
+    },
+    "passes?limit=20": {
+      "p50": 12.12,
+      "p95": 23.32,
+      "p99": 23.82,
+      "bytes": 7634
+    },
+    "passes?child=1&cursor=21&limit=20": {
+      "p50": 12.11,
+      "p95": 21.3,
+      "p99": 22.02,
+      "bytes": 7483
+    },
+    "passes?child=1&slot=1": {
+      "p50": 12.36,
+      "p95": 18.27,
+      "p99": 19.82,
+      "bytes": 401
+    }
+  }
+}

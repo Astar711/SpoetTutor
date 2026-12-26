@@ -4,6 +4,7 @@ import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
 import com.sporttutor.member.Accounts;
+import com.sporttutor.trade.api.PassExtensions;
 import java.util.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.*;
@@ -98,7 +99,7 @@ public class Closure {
     return Map.of("id", Long.toString(id));
   }
 
-  public static long finish(Store db, Actor a, Fields f, boolean withdraw) {
+  public static long finish(Store db, PassExtensions extensions, Actor a, Fields f, boolean withdraw) {
     if (withdraw) a.require("STUDENT");
     else allow(a.root());
     var r =
@@ -115,7 +116,7 @@ public class Closure {
       valid(f.s("confirm").equals("注销并清除"), "请确认不可逆操作");
       db.rows("select id from member_child where parent=? order by id for update", uid);
       eligible(db, uid);
-      erase(db, uid);
+      erase(db, extensions, uid);
     } else
       db.run("update member_account set lifecycle='ACTIVE',revision=revision+1 where id=?", uid);
     db.run(
@@ -127,7 +128,7 @@ public class Closure {
     return f.id();
   }
 
-  private static void erase(Store db, long uid) {
+  private static void erase(Store db, PassExtensions extensions, long uid) {
     db.run("delete from member_wechat where uid=?", uid);
     db.run("update member_role set granted=0,revision=revision+1 where uid=?", uid);
     db.run(
@@ -158,7 +159,7 @@ public class Closure {
         uid);
     db.run("update booking_watch set state='CANCEL' where owner=?", uid);
     db.run("delete from marketing_coupon where owner=? and state='READY'", uid);
-    db.run("update trade_extension set reason='',decision_note=null where owner=?", uid);
+    extensions.redact(uid);
     db.run(
         "update trade_refund r join trade_order o on o.id=r.order_id set"
             + " r.reason='',r.decision_note=null where o.buyer=?",

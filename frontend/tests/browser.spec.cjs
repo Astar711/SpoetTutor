@@ -9,11 +9,26 @@ test.afterEach(() => expect(errors).toEqual([]));
 async function click(page, text) {
   await page.getByText(text, { exact: true }).first().click();
 }
-async function login(page, role, login) {
+async function login(page, role, login, waitForQuota = false) {
   await page.locator(".pill").filter({ hasText: role }).first().click();
   await page.locator(".access input").nth(0).fill(login);
   await page.locator(".access input").nth(1).fill("Sprint2026!");
-  await click(page, "登录");
+  if (waitForQuota) {
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/login") && r.request().method() === "POST",
+    );
+    await click(page, "登录");
+    // The complete browser suite can exceed the shared 40 login/register requests per minute.
+    // Retry only an explicit 429 in the next fixed window. Never retry a rejected credential.
+    if ((await response).status() === 429) {
+      await expect(page.locator(".error")).toContainText("请求过于频繁");
+      await new Promise((resolve) =>
+        setTimeout(resolve, 61000 - (Date.now() % 60000)),
+      );
+      await click(page, "登录");
+    }
+  } else await click(page, "登录");
   await expect(page.locator(".identity")).toContainText(role);
 }
 test("学员手机选课、试算、下单、支付、查看卡和退出", async ({ page }) => {
@@ -322,4 +337,499 @@ test("主管理员确认注销，需要显式输入确认语，结果可追溯",
   await expect(row).not.toContainText("复核并注销");
   await click(page, "监控");
   await expect(page.locator(".grid")).toContainText("密钥版本 v");
+});
+
+test("V17 手机端按完整订单号查询、核对卡余额并试算退款", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "学员家庭", "parent");
+  await click(page, "课时包");
+  await page
+    .locator(".card")
+    .filter({ hasText: "耐力进阶" })
+    .getByText("购买")
+    .first()
+    .click();
+  await expect(page.locator(".notice")).toContainText("1300.00");
+  const created = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/orders") && r.request().method() === "POST",
+  );
+  await click(page, "确认下单");
+  const { id } = await (await created).json();
+  const paidList = page.waitForResponse(
+    (r) =>
+      r.url().includes("/api/v1/orders?") &&
+      r.request().method() === "GET" &&
+      r.status() === 200,
+  );
+  await click(page, "模拟支付");
+  await click(page, "确认");
+  await expect(page.locator(".order-board .card").first()).toContainText(
+    "已收款",
+  );
+  const code = (await (await paidList).json()).items.find(
+    (o) => o.id === id,
+  ).code;
+  await page.locator(".order-board input").first().fill(code);
+  await click(page, "查询");
+  await expect(page.locator(".order-board .card")).toHaveCount(1);
+  await click(page, "订单详情");
+  await expect(page.locator(".panel")).toContainText(code);
+  await expect(page.locator(".panel")).toContainText("可用 10 次");
+  await click(page, "关闭");
+  await click(page, "申请退款");
+  await expect(page.locator(".panel")).toContainText("可退 10");
+  await page.locator(".panel input").first().fill("5");
+  await expect(page.locator(".panel input").first()).toHaveValue("5");
+  await click(page, "试算退款");
+  await expect(page.locator(".panel")).toContainText("650.00");
+  await expect(page.getByText("提交退款申请", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+test("V17 翻页沿用已生效的条件，重新查询与重置回到首屏", async ({ page }) => {
+  const who = "pages" + Date.now();
+  const headers = { "X-Sport": "1" };
+  const post = async (path, data) => {
+    const res = await page.request.post("/api/v1/" + path, {
+      headers: {
+        ...headers,
+        "Idempotency-Key": require("node:crypto").randomUUID(),
+      },
+      data,
+    });
+    expect(res.status()).toEqual(200);
+    return res.json();
+  };
+  const auth = { login: who, password: "Sprint2026!" };
+  await post("register", { ...auth, name: who });
+  const user = await post("login", { ...auth, role: "STUDENT" });
+  headers.Authorization = "Bearer " + user.token;
+  const child = await post("commands/child", {
+    name: who,
+    age: 12,
+    goal: "游泳",
+  });
+  for (let i = 0; i < 21; i++)
+    await post("orders", {
+      product: "2",
+      child: child.id,
+      expected: "1300.00",
+    });
+  await login(page, "学员家庭", who);
+  await click(page, "订单");
+  const board = page.locator(".order-board");
+  const cards = board.locator(".card");
+  await expect(cards).toHaveCount(20);
+  await board.locator("input").nth(1).fill("未提交的条件");
+  await click(page, "下一页");
+  await expect(cards).toHaveCount(1);
+  await expect(board.locator(".page-nav")).toContainText("第 2 页");
+  await click(page, "上一页");
+  await expect(cards).toHaveCount(20);
+  await click(page, "查询");
+  await expect(board).toContainText("没有匹配的订单");
+  await click(page, "重置");
+  await expect(cards).toHaveCount(20);
+  await click(page, "刷新");
+  await expect(board.locator(".page-nav")).toContainText("第 1 页");
+});
+
+test("V18 家庭查找课程、候补确认、支付后改期，课表按实际时间刷新", async ({
+  page,
+  request,
+}) => {
+  const { tag, post, p, createSlot, family } = await passFixture(page, request);
+  const first = await createSlot("2086-01-05T10:00");
+  const second = await createSlot("2086-01-06T10:00");
+  const current = await family(tag);
+  const holder = await family("h" + tag);
+  const pending = await post(
+    page.request,
+    "orders",
+    { product: p.id, child: holder.child, slot: first.id, expected: 150 },
+    holder.token,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "学员家庭", tag);
+  const board = page.locator(".booking-board");
+  await board.locator("input").first().fill(tag);
+  await click(page, "查询");
+  await expect(board.locator(".card")).toHaveCount(2);
+  await click(page, "排队候补");
+  await click(page, "确认");
+  await expect(board).toContainText("排队中");
+  await post(
+    page.request,
+    "orders/" + pending.id + "/cancel",
+    {},
+    holder.token,
+  );
+  await click(page, "刷新");
+  await expect(board).toContainText("轮到你了");
+  await click(page, "确认预约");
+  await expect(page.locator(".panel")).toContainText("150.00");
+  await click(page, "确认下单");
+  await click(page, "模拟支付");
+  await click(page, "确认");
+  await expect(page.locator(".order-board")).toContainText("已收款");
+  await click(page, "课表");
+  await expect(board).toContainText("2086-01-05");
+  await click(page, "改期");
+  await expect(board.locator(".available")).toHaveCount(1);
+  await board.locator(".available").first().click();
+  await expect(page.locator(".panel")).toContainText("2086-01-06");
+  await click(page, "确认");
+  await expect(board).toContainText("2086-01-06");
+  const stored = await page.request.get(
+    "/api/v1/booking/entries?child=" + current.child,
+    { headers: { Authorization: "Bearer " + current.token } },
+  );
+  expect(stored.status()).toBe(200);
+  expect((await stored.json()).items[0].slot).toBe(second.id);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+async function passFixture(page, request) {
+  const tag = "lesson" + Date.now();
+  const password = "Sprint2026!";
+  const post = async (client, path, data, token) => {
+    const headers = {
+      "X-Sport": "1",
+      "Idempotency-Key": require("node:crypto").randomUUID(),
+    };
+    if (token) headers.Authorization = "Bearer " + token;
+    const result = await client.post("/api/v1/" + path, { headers, data });
+    expect(result.status(), path).toBe(200);
+    return result.json();
+  };
+  await post(request, "login", { login: "admin", password, role: "ADMIN" });
+  const setup = (op, body) => post(request, "commands/" + op, body);
+  const p = await setup("product", {
+    name: tag,
+    sport: "体能",
+    kind: "SINGLE",
+    price: 150,
+    duration: 60,
+    hold_minutes: 10,
+    cancel_hours: 1,
+  });
+  const coach = await setup("account", {
+    login: "tc" + Date.now(),
+    name: "测试教练",
+    role: "COACH",
+    password,
+    campus: 1,
+    grade: "A",
+    specialty: "体能",
+    base: 0,
+    rate: 30,
+    commission: 0,
+    premium: 0,
+  });
+  const v = await setup("venue", {
+    campus: 1,
+    opens: 0,
+    closes: 24,
+    capacity: 2,
+    fee: 0,
+    name: tag,
+  });
+  const createSlot = (starts) =>
+    post(request, "booking/slots", {
+      product: p.id,
+      coach: coach.id,
+      venue: v.id,
+      starts,
+    });
+  const family = async (name) => {
+    await post(page.request, "register", { login: name, password, name });
+    const auth = await post(page.request, "login", {
+      role: "STUDENT",
+      login: name,
+      password,
+    });
+    const child = await post(
+      page.request,
+      "commands/child",
+      { name, age: 13, goal: "羽毛球" },
+      auth.token,
+    );
+    return { token: auth.token, child: child.id };
+  };
+  return { tag, post, p, createSlot, family };
+}
+
+test("V19 手机端查卡、查看流水、提交延期、选卡抵扣和预约冻结", async ({
+  page,
+  request,
+}) => {
+  const { tag, post, createSlot, family } = await passFixture(page, request);
+  const student = await family(tag);
+  await createSlot(
+    new Date(Date.now() + 87 * 86400000).toISOString().slice(0, 10) + "T10:00",
+  );
+  const order = await post(
+    page.request,
+    "orders",
+    { product: "2", child: student.child, expected: "1300" },
+    student.token,
+  );
+  await post(
+    page.request,
+    "orders/" + order.id + "/payments",
+    {},
+    student.token,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "学员家庭", tag);
+  await click(page, "课时卡");
+  const board = page.locator(".pass-board");
+  await expect(board.locator(".card")).toContainText("余 10 次");
+  await board.locator("input").first().fill("不存在的课程");
+  await click(page, "查询");
+  await expect(board).toContainText("暂无匹配的课时卡");
+  await click(page, "重置");
+  await click(page, "查看流水");
+  await expect(board.locator(".panel")).toContainText("购卡发放 10 次");
+  await click(page, "关闭");
+  await click(page, "申请延期");
+  await page.locator(".panel input").last().fill("外出训练");
+  await click(page, "确认");
+  await expect(board).toContainText("延期审核中");
+  await click(page, "延期申请");
+  await expect(board).toContainText("外出训练");
+  await click(page, "选课");
+  const lessons = page.locator(".booking-board");
+  await lessons.locator("input").first().fill(tag);
+  await click(page, "查询");
+  await expect(lessons.locator(".card")).toHaveCount(1);
+  await click(page, "预约");
+  await expect(page.locator(".panel")).toContainText("150.00");
+  const selector = page.locator(".pass-selector");
+  await selector.locator(".pick").click();
+  await selector.locator(".choice").filter({ hasText: "余 10 次" }).click();
+  await expect(page.locator(".panel .notice .name")).toContainText("¥0.00");
+  await click(page, "确认下单");
+  await expect(page.locator(".order-board")).toContainText("已收款");
+  await click(page, "课时卡");
+  await expect(board.locator(".card")).toContainText("冻结 1");
+  await click(page, "查看流水");
+  await expect(board.locator(".panel")).toContainText("变更后余 9 次");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});
+
+test("V20 成长档案按标准测评并跨记录比较，任务页保留班级教学", async ({
+  page,
+}) => {
+  await login(page, "平台管理", "admin");
+  const tag = "耐力" + Date.now();
+  const band = await page.request.post("/api/v1/teaching/standards", {
+    headers: { "Idempotency-Key": "grade-" + Date.now(), "X-Sport": "1" },
+    data: {
+      title: tag,
+      season: 2026,
+      region: "校测",
+      direction: "LOW",
+      target: "210",
+      unit: "秒",
+      scale: "210=100,240=80",
+    },
+  });
+  expect(band.ok()).toBeTruthy();
+  await click(page, "成长");
+  for (const result of ["225", "210"]) {
+    await click(page, "新增成长记录");
+    const panel = page.locator(".panel");
+    const picker = panel.locator(".teaching").last();
+    await picker
+      .getByText("手动记录，不套用评分标准", { exact: false })
+      .click();
+    await picker.getByText(tag, { exact: false }).click();
+    await panel
+      .locator(".field")
+      .filter({ hasText: "实测成绩" })
+      .locator("input")
+      .fill(result);
+    await panel
+      .locator(".field")
+      .filter({ hasText: "训练详情与建议" })
+      .locator("input")
+      .fill("耐力测试");
+    await click(page, "确认");
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator(".teaching .card").first()).toContainText(
+      result + " 秒",
+    );
+  }
+  await page.locator(".teaching .query input").fill(tag);
+  await page
+    .locator(".teaching .buttons")
+    .getByText("测评", { exact: true })
+    .click();
+  const results = page.locator(".teaching .card");
+  await expect(results).toHaveCount(2);
+  await expect(results.first()).toContainText("较上次变化 -15.00秒");
+  await expect(results.first()).toContainText("已达标");
+  await expect(results.last()).toContainText("距目标 15.00秒");
+  await click(page, "任务");
+  await expect(page.locator(".teaching")).toContainText("全部任务");
+  await expect(
+    page.getByText("班级教学", { exact: false }).first(),
+  ).toBeVisible();
+});
+
+test("V21 教练核对明细和历史版本，财务登记发放", async ({ page }) => {
+  test.setTimeout(110000);
+  const who = "wage" + Date.now(),
+    period = "2025-07";
+  await login(page, "平台管理", "admin", true);
+  const post = async (path, data) => {
+    const response = await page.request.post("/api/v1/" + path, {
+      data,
+      headers: {
+        "X-Sport": "1",
+        "Idempotency-Key": require("node:crypto").randomUUID(),
+      },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()).id;
+  };
+  const coach = await post("commands/account", {
+    role: "COACH",
+    login: who,
+    name: who,
+    password: "Sprint2026!",
+    campus: 1,
+    grade: "A",
+    specialty: "体能",
+    base: 3000,
+    rate: 80,
+    premium: 0,
+    commission: 0,
+  });
+  await post("finance/adjustments", {
+    coach,
+    period,
+    amount: "80.25",
+    memo: "跨校区补差",
+  });
+  await post("finance/bills", { coach, period });
+  await click(page, "退出登录");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "教练", who, true);
+  await click(page, "结算");
+  const row = page.locator(".finance .card").filter({ hasText: who }).first();
+  await expect(row).toContainText("3080.25");
+  await click(page, "账单详情");
+  await click(page, "查看该版明细");
+  await expect(page.locator(".finance .card").first()).toContainText(
+    "跨校区补差",
+  );
+  await click(page, "返回处理历史");
+  await click(page, "返回账单");
+  await click(page, "核对");
+  await click(page, "确认");
+  await expect(row).toContainText("已核对");
+  await expect(page.locator(".finance")).not.toContainText("登记发放");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await click(page, "退出登录");
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await login(page, "财务", "finance", true);
+  await click(page, "结算");
+  await page.locator(".finance .keyword input").fill(who);
+  await page.locator(".finance").getByText("查询", { exact: true }).click();
+  await row.getByText("登记发放", { exact: true }).click();
+  await page.locator(".panel input").fill("proof-" + who);
+  await click(page, "确认");
+  await expect(row).toContainText("已发放");
+  await expect(row).not.toContainText("登记发放");
+  await row.getByText("账单详情").click();
+  await expect(page.locator(".finance .card")).toHaveCount(3);
+  await expect(page.locator(".finance .card").first()).toContainText(
+    "proof-" + who,
+  );
+});
+
+test("V22–V26 资源状态、产品调价、营销与账号查询、工单历史", async ({
+  page,
+}) => {
+  test.setTimeout(115000);
+  await login(page, "平台管理", "admin", true);
+  const name = "试点" + Date.now();
+  const write = async (path, data) => {
+    const response = await page.request.post("/api/v1/" + path, {
+      headers: {
+        "X-Sport": "1",
+        "Idempotency-Key": require("crypto").randomUUID(),
+      },
+      data,
+    });
+    expect(response.status()).toBe(200);
+    return (await response.json()).id;
+  };
+  await write("resources/venues", {
+    campus: 1,
+    name,
+    fee: "0",
+    opens: 0,
+    closes: 24,
+    capacity: 5,
+  });
+  await write("courses", {
+    name,
+    kind: "SINGLE",
+    sport: "篮球",
+    duration: 60,
+    price: "120",
+    cancel_hours: 1,
+    hold_minutes: 10,
+  });
+  const id = await write("support/tickets", { body: name });
+  await write("support/tickets/" + id + "/replies", {
+    revision: 0,
+    reply: "已受理",
+  });
+  await write("support/tickets/" + id + "/replies", {
+    revision: 1,
+    reply: "处理完成",
+  });
+  const board = page.locator(".directory");
+  const card = board.locator(".card").filter({ hasText: name });
+  const search = async (value) => board.locator(".search input").fill(value);
+  await click(page, "场地");
+  await click(page, "场地列表");
+  await search(name);
+  await card.getByText("停用", { exact: true }).click();
+  await click(page, "确认");
+  await expect(card).toContainText("已停用");
+  await click(page, "课程");
+  await search(name);
+  await card.getByText("调价", { exact: true }).click();
+  await page.locator(".panel input").first().fill("135");
+  await page.locator(".panel input").last().fill("调价验证");
+  await click(page, "确认");
+  await expect(card).toContainText("135.00");
+  await click(page, "优惠");
+  await click(page, "优惠券");
+  await expect(board.locator(".error")).toHaveCount(0);
+  await click(page, "账号");
+  await search("admin");
+  await expect(board.locator(".card").first()).toContainText("admin");
+  await click(page, "客服");
+  await search(name);
+  await expect(card).toContainText("处理完成");
+  await card.getByText("回复历史").click();
+  await expect(card.locator(".history")).toContainText("已受理");
+  await card.getByText("关闭工单").click();
+  await click(page, "确认");
+  await expect(card).toContainText("已关闭");
 });

@@ -1,0 +1,1 @@
+ALTER TABLE ops_ticket ADD revision INT NOT NULL DEFAULT 0;

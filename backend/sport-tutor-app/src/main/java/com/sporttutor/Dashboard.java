@@ -1,32 +1,64 @@
 package com.sporttutor;
 
 import com.sporttutor.core.*;
-import com.sporttutor.resource.api.Campuses;
+import com.sporttutor.ops.SupportReader;
+import com.sporttutor.member.api.StaffAdministration;
+import com.sporttutor.trade.api.Promotions;
+import com.sporttutor.trade.api.CourseCatalog;
+import com.sporttutor.booking.api.BookingQueries;
+import com.sporttutor.trade.api.PassQueries;
+import com.sporttutor.finance.api.FinanceQueries;
+import com.sporttutor.teaching.api.TeachingQueries;
+import com.sporttutor.resource.api.ResourceDirectory;
 import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class Dashboard {
+  private final CourseCatalog courses;
+  private final Promotions promotions;
+  private final StaffAdministration staff;
+  private final SupportReader support;
   private final Store db;
+  private final BookingQueries booking;
+  private final PassQueries passes;
+  private final FinanceQueries accounts;
+  private final TeachingQueries teaching;
   private final com.sporttutor.ops.Privacy privacy;
-  private final Campuses campuses;
+  private final ResourceDirectory resources;
 
   private final boolean simulation;
 
   public Dashboard(
       Store db,
+      SupportReader support,
+      StaffAdministration staff,
+      Promotions promotions,
+      CourseCatalog courses,
+      BookingQueries booking,
+      PassQueries passes,
+      FinanceQueries accounts,
+      TeachingQueries teaching,
       com.sporttutor.ops.Privacy privacy,
-      Campuses campuses,
+      ResourceDirectory resources,
       org.springframework.core.env.Environment env) {
     this.simulation = env.matchesProfiles("local");
     this.db = db;
+    this.support = support;
+    this.staff = staff;
+    this.promotions = promotions;
+    this.courses = courses;
+    this.booking = booking;
+    this.passes = passes;
+    this.accounts = accounts;
+    this.teaching = teaching;
     this.privacy = privacy;
-    this.campuses = campuses;
+    this.resources = resources;
   }
 
   @Transactional(readOnly = true)
-  public Map<String, Object> view(Actor a) {
+  public Map<String, Object> view(Actor a, boolean includeTrade, boolean includeBooking, boolean includePasses, boolean includeTeaching, boolean includeFinance, boolean includeResources, boolean includeMarketing, boolean includeSupport) {
     var data = new LinkedHashMap<String, Object>();
     boolean admin = a.is("ADMIN"),
         student = a.is("STUDENT"),
@@ -35,7 +67,7 @@ public class Dashboard {
         finance = a.is("FINANCE");
     long uid = a.uid();
     data.put("simulation", simulation);
-    if (a.root()) new com.sporttutor.ops.Policies(db).populate(data);
+    data.putAll(staff.snapshot(a));
     if (a.grants() != null) data.put("permissions", a.grants());
     data.put(
         "me",
@@ -58,15 +90,7 @@ public class Dashboard {
       data.put("keyVersion", privacy.version());
       data.put("keyHistory", db.rows("select * from member_key_history order by version_no desc"));
     }
-    data.put("campuses", campuses.list());
-    if (site || admin || teacher)
-      data.put(
-          "shifts",
-          db.rows(
-              "select s.* from resource_shift s join resource_coach c on s.coach=c.id where"
-                  + " ends>now()"
-                  + (site ? " and c.campus=" + a.campus() : teacher ? " and c.id=" + uid : "")
-                  + " order by s.starts limit 300"));
+    data.putAll(resources.snapshot(a, includeResources));
     if (student) {
       data.put(
           "guardians",
@@ -98,134 +122,10 @@ from member_child c join member_guardian g on g.child=c.id where g.guardian=? an
 """,
               uid));
     }
-    if (student)
-      data.put(
-          "reviews",
-          db.rows(
-              "select p.name,b.score,b.review from booking_entry b join booking_slot s on"
-                  + " b.slot=s.id join course_product p on p.id=s.product where b.published=1 order"
-                  + " by b.id desc limit 60"));
-    data.put(
-        "notices",
-        db.projection(
-            """
-select n.*,r.uid is not null seen from (
-  (select id from ops_notice where recipient=0 order by id desc limit 50)
-  union all
-  (select id from ops_notice where recipient=? order by id desc limit 50)
-) recent join ops_notice n on n.id=recent.id
-left join ops_read_notice r on r.uid=? and r.notice=n.id
-order by n.id desc limit 50
-""",
-            uid,
-            uid));
-    data.put(
-        "tickets",
-        db.rows(
-            "select * from ops_ticket "
-                + (admin ? "" : "where owner=" + uid)
-                + " order by id desc limit 100"));
-    data.put(
-        "followups",
-        db.rows(
-            "select f.id,f.ticket,f.note,f.created_at from ops_followup f join ops_ticket t on"
-                + " f.ticket=t.id "
-                + (admin ? "" : "where t.owner=" + uid)
-                + " order by f.id desc limit 200"));
-    data.put(
-        "coaches",
-        db.rows(
-            "select c.id,c.grade,c.specialty,c.campus,c.premium,c.active,a.name,c.buffer_minutes"
-                + ((admin || finance) && a.can("payrollRead")
-                    ? ",c.base,c.rate,c.commission,c.pay_mode,c.revision,c.strict_shift,c.qualified_until"
-                    : "")
-                + (a.root() ? ",c.credentials" : "")
-                + " from resource_coach c join member_account a on c.id=a.id "
-                + (site ? "where c.campus=" + a.campus() : "")));
-    if (a.root())
-      data.put(
-          "accounts",
-          db.rows(
-              "select a.id,login,name,a.enabled,group_concat(if(granted=1,kind,null)) roles from"
-                  + " member_account a join member_role r on r.uid=a.id where a.lifecycle='ACTIVE'"
-                  + " group by a.id order by a.id desc limit 500"));
-    if (!a.root() && admin && (a.can("child") || a.can("claim") || a.can("campaign")))
-      data.put(
-          "families",
-          db.rows(
-              "select a.id,a.name,'STUDENT' roles from member_account a join member_role r on"
-                  + " a.id=r.uid where r.kind='STUDENT' and a.enabled=1 and r.granted=1 order by"
-                  + " a.id desc limit 500"));
+    data.putAll(support.snapshot(a, includeSupport));
     if (!finance && a.can("scheduleRead")) {
-      data.put(
-          "venues",
-          db.rows("select * from resource_venue" + (site ? " where campus=" + a.campus() : "")));
-      data.put(
-          "products",
-          db.rows(
-              "select * from course_product "
-                  + (admin ? "" : "where active=1")
-                  + " order by id desc"));
-      String visibility =
-          admin
-              ? ""
-              : site
-                  ? " and s.campus=" + a.campus()
-                  : teacher
-                      ? " and s.coach=" + uid
-                      : " and (s.request_id is null or p.kind='GROUP' or c.parent=" + uid + ")";
-      var slots =
-          db.rows(
-              """
-select s.id,s.product,s.series_id,s.coach,s.campus,s.venue,s.starts,s.ends,s.capacity,s.minimum,s.deadline,s.request_id,
-"""
-                  + (student
-                      ? "if(c.parent=" + uid + ",s.place,if(s.place is null,null,'自备场地 · 报名后查看'))"
-                      : "s.place")
-                  + """
- place,s.status,p.name,p.kind,p.duration,p.sport,p.price,a.name teacher,v.name venue_name,coalesce(v.fee,0) fee,
-t.premium,(select count(*) from booking_entry b where b.slot=s.id and b.state not in ('LEAVE','CANCEL','MOVED')) occupied
-from booking_slot s join course_product p on p.id=s.product join resource_coach t on t.id=s.coach
-join member_account a on a.id=t.id left join resource_venue v on v.id=s.venue
-left join booking_request r on r.id=s.request_id left join member_child c on c.id=r.child
-where s.status<>'VOID' and s.ends>date_sub(now(),interval 30 day)
-"""
-                  + visibility
-                  + " order by starts limit 600");
-      for (var row : slots) {
-        var slot = new Fields(row);
-        if (slot.ref("venue") == null
-            && !slot.s("place").isBlank()
-            && !slot.s("place").equals("自备场地 · 报名后查看"))
-          row.put("place", privacy.open("place", slot.id(), slot.s("place")));
-      }
-      data.put("slots", slots);
-      String scope =
-          admin
-              ? ""
-              : student
-                  ? " where c.parent=" + uid
-                  : teacher
-                      ? " where s.coach="
-                          + uid
-                          + " and b.state in ('BOOKED','PRESENT','DONE','ABSENT','LEAVE')"
-                      : " where s.campus=" + a.campus();
-      var entries =
-          db.rows(
-              "select"
-                  + " b.id,b.slot,b.child,b.state,b.makeup,b.order_id,b.score,b.review,b.published,b.feedback,s.starts,s.ends,s.coach,s.venue,s.product,c.name"
-                  + " student,p.name,p.kind,a.name teacher,coalesce(v.name,s.place) location from"
-                  + " booking_entry b join booking_slot s on s.id=b.slot join member_child c on"
-                  + " c.id=b.child join course_product p on p.id=s.product join member_account a on"
-                  + " a.id=s.coach left join resource_venue v on v.id=s.venue"
-                  + scope
-                  + " order by s.starts desc limit 500");
-      for (var row : entries) {
-        var entry = new Fields(row);
-        if (entry.ref("venue") == null)
-          row.put("location", privacy.open("place", entry.id("slot"), entry.s("location")));
-      }
-      data.put("entries", entries);
+      data.put("products", courses.snapshot(a));
+      if (includeBooking) data.putAll(booking.snapshot(a));
     }
     if (admin || site)
       data.put(
@@ -276,119 +176,19 @@ from booking_slot s where s.status<>'VOID' and (? is null or s.campus=?) group b
         }
         data.put("children", children);
       }
-      if (a.can("teachingRead")) {
-        data.put(
-            "standards",
-            db.rows("select * from teaching_standard order by season desc,id desc limit 500"));
-        data.put(
-            "assignments",
-            db.rows(
-                """
-select t.*,c.name student,r.body answer,r.created_at submitted_at from teaching_assignment t
-join member_child c on c.id=t.child left join teaching_record r on t.submission=r.id
-"""
-                    + scope
-                    + (teacher ? " and t.teacher=" + uid : "")
-                    + " order by t.id desc limit 300"));
-        data.put(
-            "records",
-            db.rows(
-                "select"
-                    + " t.id,t.child,t.kind,t.author,t.title,t.body,t.result,t.unit,t.standard_id,t.points,t.created_at,(photo"
-                    + " is not null"
-                    + (student
-                        ? " and (c.parent="
-                            + uid
-                            + " or exists(select 1 from member_guardian g where g.child=c.id and"
-                            + " g.guardian="
-                            + uid
-                            + " and g.allow_media=1 and "
-                            + com.sporttutor.ops.Privacy.VISIBLE
-                            + "))"
-                        : a.can("photoRead") ? "" : " and false")
-                    + ") has_photo,c.name student,a.name writer from teaching_record t"
-                    + " join member_child c on c.id=t.child join member_account a on a.id=t.author"
-                    + (student
-                        ? scope
-                            + " or exists(select 1 from member_guardian g where g.child=c.id and"
-                            + " g.guardian="
-                            + uid
-                            + " and "
-                            + com.sporttutor.ops.Privacy.VISIBLE
-                            + ")"
-                        : scope)
-                    + " order by t.id desc limit 300"));
-      }
+      if (includeTeaching && a.can("teachingRead")) data.putAll(teaching.snapshot(a));
     }
-    if (student)
-      data.put(
-          "watches",
-          db.rows(
-              "select w.*,p.name,c.name student,s.starts from booking_watch w join booking_slot s"
-                  + " on s.id=w.slot join course_product p on p.id=s.product join member_child c on"
-                  + " c.id=w.child where w.owner=? order by w.id desc limit 100",
-              uid));
-    if (admin || site || teacher)
-      data.put(
-          "blocks",
-          db.rows(
-              "select * from resource_block where active=1 and ends>now()"
-                  + (site
-                      ? " and campus=" + a.campus()
-                      : teacher ? " and kind='COACH' and resource_id=" + uid : "")
-                  + " order by starts limit 200"));
     if (student || admin) {
-      data.put(
-          "extensions",
-          db.rows(
-              "select * from trade_extension "
-                  + (student ? " where owner=" + uid : "")
-                  + " order by id desc limit 300"));
-      data.put(
-          "offers",
-          db.rows(
-              "select o.*,p.name title from marketing_offer o join course_product p on"
-                  + " p.id=o.product "
-                  + (admin
-                      ? ""
-                      : "where o.active=1 and p.active=1 and o.price<p.price and o.starts<=now()"
-                          + " and o.ends>now() and o.remaining>0")
-                  + " order by o.id desc limit 300"));
+      if (includePasses && a.can("tradeRead")) data.putAll(passes.snapshot(a));
+      if (a.can("marketingRead")) data.putAll(promotions.snapshot(a, includeMarketing));
       data.put(
           "requests",
           db.rows(
               "select r.*,c.name student from booking_request r join member_child c on c.id=r.child"
                   + (admin ? "" : " where c.parent=" + uid)
                   + " order by r.id desc limit 200"));
-      data.put(
-          "campaigns",
-          db.rows(
-              "select * from marketing_campaign "
-                  + (admin
-                      ? ""
-                      : "where mode='MANUAL' and active=1 and (begins is null or begins<=now()) and"
-                          + " expires>now() and (target is null or target="
-                          + uid
-                          + ")")
-                  + " order by id desc"));
-      data.put(
-          "coupons",
-          db.rows(
-              "select"
-                  + " c.id,c.state,c.owner,c.campaign,g.discount,g.expires,g.name,g.percent,g.threshold,g.product,g.campus"
-                  + " from marketing_coupon c join marketing_campaign g on g.id=c.campaign"
-                  + (admin ? "" : " where c.owner=" + uid)
-                  + " order by c.id desc limit 300"));
-      data.put(
-          "passes",
-          db.projection(
-              "select p.*,o.title,o.total,c.name student,units-used-frozen-returned-reserved"
-                  + " available from trade_pass p join trade_order o on o.id=p.origin join"
-                  + " member_child c on c.id=p.child"
-                  + (admin ? "" : " where c.parent=" + uid)
-                  + " order by p.id desc limit 300"));
     }
-    if ((student || admin || finance) && a.can("tradeRead")) {
+    if (includeTrade && (student || admin || finance) && a.can("tradeRead")) {
       String scope = student ? " where o.buyer=" + uid : "";
       data.put(
           "orders",
@@ -413,80 +213,8 @@ join member_child c on c.id=t.child left join teaching_record r on t.submission=
                   + scope
                   + " order by r.id desc limit 200"));
     }
-    if ((admin || finance || teacher) && (a.can("payrollRead") || a.can("financeRead"))) {
-      String scope =
-          teacher
-              ? " where coach=" + uid
-              : !a.can("financeRead")
-                  ? " where coach is not null"
-                  : !a.can("payrollRead") ? " where coach is null" : "";
-      data.put(
-          "lines", db.rows("select * from finance_line" + scope + " order by id desc limit 500"));
-      data.put(
-          "bills",
-          db.rows(
-              "select * from finance_bill"
-                  + (teacher ? scope : "")
-                  + " order by id desc limit 300"));
-    }
-    if ((admin || finance) && a.can("financeRead")) {
-      data.put(
-          "totals",
-          db.one(
-                  "select coalesce((select sum(amount) from trade_cash),0) net,coalesce((select"
-                      + " sum(amount) from finance_line where coach is null),0) costs,(select"
-                      + " count(*) from trade_refund where state in ('REQUEST','VERIFY','PAYOUT'))"
-                      + " pending")
-              .values());
-      data.put(
-          "months",
-          db.rows(
-              "select date_format(created_at,'%Y-%m') period,sum(if(amount>0,amount,0))"
-                  + " received,sum(if(amount<0,-amount,0)) returned,sum(amount) net from trade_cash"
-                  + " group by period order by period desc limit 36"));
-      data.put("cash", db.rows("select * from trade_cash order by id desc limit 500"));
-      data.put(
-          "reconciliation",
-          db.rows(
-              "select o.code,o.total-o.refunded expected,sum(c.amount) actual from trade_order o"
-                  + " left join trade_cash c on o.id=c.order_id where o.state in"
-                  + " ('PAID','REFUNDED','REFUNDING','PARTIAL') group by o.id having actual is null"
-                  + " or expected<>actual"));
-    }
-    if ((admin || finance) && a.can("payrollRead"))
-      data.put("rates", db.rows("select * from finance_rate order by id desc limit 100"));
-    if ((admin || finance) && a.can("financeRead")) {
-      data.put(
-          "earned",
-          db.rows(
-              """
-select date_format(b.fulfilled_at,'%Y-%m') period,s.campus,count(*) fulfilled,
-sum(b.value_served) served,sum(if(b.state='ABSENT',b.value_served,0)) absence
-from booking_entry b join booking_slot s on s.id=b.slot where b.fulfilled_at is not null group by period,s.campus order by period desc limit 200
-"""));
-      data.put(
-          "liability",
-          db.one(
-                  """
-select coalesce(sum(p.units-p.used-p.returned-p.frozen-p.reserved),0) available,coalesce(sum(p.frozen),0) frozen,coalesce(sum(p.reserved),0) reserved,
-coalesce(sum(round(o.total*(p.units-p.used)/p.units,2)-o.refunded),0) outstanding from trade_pass p join trade_order o on o.id=p.origin
-""")
-              .values());
-      data.put(
-          "channels",
-          db.rows(
-              "select m.*,o.title,o.total from trade_mock_channel m join trade_order o on"
-                  + " m.order_id=o.id order by (m.state in ('CAPTURED','EXCEPTION')) desc,m.id desc"
-                  + " limit 300"));
-      data.put("receipts", db.rows("select * from trade_review_log order by id desc limit 200"));
-      data.put(
-          "differences",
-          db.rows(
-              "select m.reference_id,m.amount,c.amount actual from trade_mock_channel m left join"
-                  + " trade_cash c on m.reference_id=c.reference_id and c.channel='MOCK' where"
-                  + " m.state='EXCEPTION' or (m.state='POSTED' and (c.id is null or"
-                  + " c.amount<>m.amount or c.order_id<>m.order_id)) limit 200"));
-    }
+    if (includeFinance && (admin || finance || teacher)
+        && (a.can("payrollRead") || a.can("financeRead"))) data.putAll(accounts.snapshot(a));
     if (admin)
       data.put(
           "outbox",
@@ -516,7 +244,7 @@ coalesce(sum(round(o.total*(p.units-p.used)/p.units,2)-o.refunded),0) outstandin
           .removeIf(
               key ->
                   !switch (key) {
-                    case "me", "campuses", "notices", "coaches", "permissions", "simulation" ->
+                    case "me", "resources", "notices", "coaches", "permissions", "simulation" ->
                         true;
                     case "venues",
                         "products",

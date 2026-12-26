@@ -1,0 +1,45 @@
+{
+  "records": 10000,
+  "assignments": 10000,
+  "concurrency": 1,
+  "warmups": 5,
+  "samples": 30,
+  "results": {
+    "dashboard?includeTrade=false&includeBooking=false&includePasses=false": {
+      "p50": 34.55,
+      "p95": 55.78,
+      "p99": 62.42,
+      "bytes": 182121
+    },
+    "dashboard?includeTrade=false&includeBooking=false&includePasses=false&includeTeaching=false": {
+      "p50": 19.7,
+      "p95": 35.09,
+      "p99": 43.98,
+      "bytes": 2680
+    },
+    "teaching/records?child=1&limit=20": {
+      "p50": 24.46,
+      "p95": 39.78,
+      "p99": 55.39,
+      "bytes": 6607
+    },
+    "teaching/records?child=1&cursor=21&limit=20": {
+      "p50": 9.76,
+      "p95": 22.8,
+      "p99": 23.2,
+      "bytes": 6507
+    },
+    "teaching/assignments?child=1&state=OPEN&limit=20": {
+      "p50": 9,
+      "p95": 17.86,
+      "p99": 21.97,
+      "bytes": 5413
+    },
+    "teaching/records/10000": {
+      "p50": 9.08,
+      "p95": 20.34,
+      "p99": 20.92,
+      "bytes": 324
+    }
+  }
+}

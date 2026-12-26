@@ -269,8 +269,6 @@ public class Privacy implements FieldProtector {
 
   public static final String ACTIVE =
       " g.state='ACTIVE' and (g.expires is null or g.expires>now()) ";
-  public static final String VISIBLE =
-      ACTIVE + " and (g.share_scope='ALL' or (g.share_scope='NEW' and t.id>g.after_record)) ";
 
   public void audit(Actor a, String action, long id) {
     db.run(

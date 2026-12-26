@@ -65,3 +65,227 @@ test("pending closure restricts new actions, and review is reserved for the unre
     ),
   );
 });
+
+import { listPath, tradeCommand } from "../src/orders.js";
+test("cursor remains a string, search is encoded and blank filters are omitted", () => {
+  assert.equal(
+    listPath(false, { student: " 李&明 ", code: " " }, "9007199254740995"),
+    "orders?limit=20&before=9007199254740995&student=" +
+      encodeURIComponent("李&明"),
+  );
+  assert.equal(
+    listPath(true, { state: "REQUEST" }),
+    "refunds?limit=20&state=REQUEST",
+  );
+});
+test("typed routes use path ownership, refund rejection preserves false", () => {
+  assert.deepEqual(tradeCommand("decide", { id: "8", approve: 0 }), [
+    "refunds/8/decision",
+    { approve: false },
+  ]);
+  assert.deepEqual(tradeCommand("pay", { id: "17" }), [
+    "orders/17/payments",
+    {},
+  ]);
+});
+
+import {
+  bookingCommand,
+  bookingPath,
+  initialFilters,
+  watchAction,
+} from "../src/booking.js";
+test("V18 | routes bind path IDs, preserve source and discard unrelated dialog fields", () => {
+  assert.deepEqual(
+    bookingCommand("move", {
+      id: "9",
+      slot: "11",
+      source: "10",
+      feedback: "x",
+    }),
+    ["booking/entries/9/move", { slot: "11", source: "10" }],
+  );
+  assert.deepEqual(
+    bookingCommand("schedule", {
+      id: "ignored",
+      coach: "3",
+      venue: "",
+      product: "2",
+      request_id: "51",
+    }),
+    ["booking/slots", { product: "2", coach: "3", request_id: "51" }],
+  );
+  assert.equal(bookingCommand("refund", { id: "9" }), null);
+  assert.deepEqual(watchAction({ slot: "7", child: "18" }).args, {
+    child: "18",
+    slot: "7",
+  });
+});
+test("V18 | cursor preserves tie breaker, special characters and long IDs", () => {
+  const path = bookingPath(
+    "entries",
+    { ...initialFilters("课表"), q: " 孩子 & + " },
+    "2031-10-01T10:00:00.123~9007199254740993",
+  );
+  const p = new URLSearchParams(path.split("?")[1]);
+  assert.equal(p.get("q"), "孩子 & +");
+  assert.equal(p.get("cursor"), "2031-10-01T10:00:00.123~9007199254740993");
+  assert.equal(p.get("window"), "UPCOMING");
+  assert.ok(!p.has("from") && !p.has("kind"));
+});
+
+import { passCommand, passPath } from "../src/passes.js";
+test("V19 | a pass ID stays in its route and review cannot change the number of days", () => {
+  const id = "9007199254740993";
+  assert.deepEqual(
+    passCommand("extend", { id, days: "7", reason: "休假", owner: "9" }),
+    ["passes/" + id + "/extensions", { days: "7", reason: "休假" }],
+  );
+  assert.deepEqual(
+    passCommand("extendDecision", {
+      id,
+      days: 90,
+      decision: "REJECTED",
+      reason: "资料不完整",
+    }),
+    [
+      "passes/extensions/" + id + "/decision",
+      { decision: "REJECTED", reason: "资料不完整" },
+    ],
+  );
+  assert.equal(passCommand("pay", {}), null);
+});
+test("V19 | pass paging keeps long IDs and encodes literal search characters", () => {
+  assert.equal(
+    passPath("", { q: " A & # ", state: "", child: "22" }, "9007199254740993"),
+    "passes?limit=20&q=A%20%26%20%23&child=22&cursor=9007199254740993",
+  );
+});
+
+import { teachingCommand, teachingPath } from "../src/teaching.js";
+test("V20 commands drop stale fields and keep large string IDs", () => {
+  const id = "9007199254740993";
+  assert.deepEqual(
+    teachingCommand("assign", { slot: id, id: "1", child: "2", title: "作业" }),
+    ["teaching/slots/" + id + "/assignments", { title: "作业" }],
+  );
+  assert.deepEqual(
+    teachingCommand("record", {
+      child: id,
+      kind: "TRAIN",
+      body: "内容",
+      standard_id: "3",
+      result: "12",
+    }),
+    ["teaching/records", { child: id, kind: "TRAIN", body: "内容" }],
+  );
+  assert.deepEqual(teachingCommand("checkin", { id, feedback: "旧内容" }), [
+    "teaching/entries/" + id + "/checkin",
+    {},
+  ]);
+  assert.throws(() => teachingCommand("assign", {}), /学员/);
+  assert.equal(teachingCommand("order", {}), null);
+});
+test("V20 teaching filters and compound standard cursors", () => {
+  assert.equal(
+    teachingPath("records", { q: " a+b ", type: "TEST" }, "5"),
+    "teaching/records?limit=20&cursor=5&q=a%2Bb&kind=TEST",
+  );
+  assert.equal(
+    teachingPath("standards", {}, "2026-8"),
+    "teaching/standards?limit=8&cursor=2026-8",
+  );
+});
+
+import { financeCommand, financePath } from "../src/finance.js";
+test("V21 finance routes retain revision zero and omit non-command fields", () => {
+  const id = "9007199254740994";
+  assert.deepEqual(
+    financeCommand("payBill", { id, revision: 0, note: "receipt", total: "0" }),
+    ["finance/bills/" + id + "/payment", { revision: "0", note: "receipt" }],
+  );
+  assert.throws(() => financeCommand("confirmBill", { id }), /刷新/);
+  assert.deepEqual(
+    financeCommand("adjust", {
+      coach: id,
+      period: "2026-01",
+      amount: "0.01",
+      negative: 0,
+      memo: "奖励",
+      campus: "1",
+    }),
+    [
+      "finance/adjustments",
+      {
+        coach: id,
+        period: "2026-01",
+        amount: "0.01",
+        negative: "0",
+        memo: "奖励",
+      },
+    ],
+  );
+  assert.equal(financeCommand("order", {}), null);
+});
+test("V21 finance filters preserve an immutable statement version and compound cursors", () => {
+  assert.equal(
+    financePath("bills/32/lines", { revision: 0 }, "301"),
+    "finance/bills/32/lines?limit=20&cursor=301&revision=0",
+  );
+  assert.equal(
+    financePath("earned", { period: "2026-12" }, "2026-12_4"),
+    "finance/earned?limit=20&cursor=2026-12_4&period=2026-12",
+  );
+  assert.equal(
+    financePath("expenses", { q: "  A+% " }),
+    "finance/expenses?limit=20&q=A%2B%25",
+  );
+});
+
+import { directoryCommand } from "../src/directory.js";
+test("V22 versioned resource commands omit unrelated data", () => {
+  assert.deepEqual(
+    directoryCommand("toggle", {
+      id: "9007199254740993",
+      target: "coach",
+      active: 0,
+      revision: 0,
+      credentials: "x",
+    }),
+    [
+      "resources/coaches/9007199254740993/status",
+      { active: "0", revision: "0" },
+    ],
+  );
+  assert.throws(() =>
+    directoryCommand("toggle", { id: 1, target: "venue", active: 1 }),
+  );
+});
+
+test("V23 product edits discard stale package fields", () => {
+  assert.deepEqual(
+    directoryCommand("product", {
+      kind: "CLASS",
+      units: 3,
+      coach: 4,
+      venue_credit: 20,
+      valid_days: 90,
+    }),
+    ["courses", { kind: "CLASS", units: "3" }],
+  );
+});
+
+test("V25 changing identity removes stale credentials and grants", () => {
+  assert.deepEqual(
+    directoryCommand("account", {
+      uid: 9,
+      role: "STUDENT",
+      login: "a",
+      password: "x",
+      policy: 3,
+      restricted: 1,
+      commission: 10,
+    }),
+    ["staff/appointments", { role: "STUDENT", uid: "9" }],
+  );
+});

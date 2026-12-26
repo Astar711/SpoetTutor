@@ -6,6 +6,11 @@ try {
     if ($LASTEXITCODE) {throw 'Client unit checks failed'}
     node --test tests/api.mjs
     if ($LASTEXITCODE) {throw 'Integration checks failed'}
+    # Login and registration share the QA IP's fixed 60-second bucket with the HTTP suite.
+    # Start browser fixtures in a fresh window without changing service quotas.
+    $delay = 61000 - ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() % 60000)
+    Write-Output "Waiting $delay ms for the next login quota window"
+    Start-Sleep -Milliseconds $delay
     npm.cmd test
     if ($LASTEXITCODE) {throw 'Browser checks failed'}
 } finally { Pop-Location }
