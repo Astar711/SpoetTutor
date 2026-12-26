@@ -1,5 +1,17 @@
 // Only currently visible fields enter the canonical command body.
 export const directories = {
+  学员: [["学员", "children", "workspace/roster"]],
+  需求: [["需求", "requests", "workspace/requests"]],
+  注销审核: [
+    ["待审核", "closures", "workspace/pending"],
+    ["全部记录", "closures", "workspace/closures"],
+  ],
+  审计: [["审计", "audit", "operations/audit"]],
+  投递: [
+    ["任务异常", "incidents", "operations/incidents"],
+    ["待发消息", "outbox", "operations/outbox"],
+  ],
+  监控: [["告警历史", "alerts", "operations/alerts"]],
   消息: [["消息", "notices", "support/notices"]],
   客服: [["工单", "tickets", "support/tickets"]],
   账号: [["账号", "accounts", "staff/accounts"]],
@@ -27,6 +39,41 @@ export function directoryCommand(op, input) {
   };
   const id = encodeURIComponent(input.id);
   switch (op) {
+    case "threshold":
+      return route(
+        "operations/signals/threshold",
+        "metric threshold revision reason",
+      );
+    case "acknowledge":
+      return route("operations/alerts/" + id + "/acknowledge", "reason");
+    case "retryJob":
+      return route("operations/incidents/" + id + "/retry", "revision reason");
+    case "retryEvent":
+      return route("operations/outbox/" + id + "/retry", "revision reason");
+    case "child":
+      return route(
+        "families/children",
+        "parent name age goal contact caution share_caution",
+      );
+    case "editChild":
+      return route(
+        "families/children/" + id,
+        "name age goal grade foundation contact caution share_caution revision",
+      );
+    case "invite":
+      return route(
+        "families/children/" + id + "/invitations",
+        "login scope media expires",
+      );
+    case "acceptInvite":
+      return route("families/grants/" + id + "/accept", "revision");
+    case "unbind":
+      return route("families/grants/" + id + "/revoke", "revision");
+    case "mediaConsent":
+      return route(
+        "families/children/" + id + "/media",
+        "blocked confirm revision",
+      );
     case "campaign":
       return route(
         "promotions/campaigns",

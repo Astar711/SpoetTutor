@@ -48,7 +48,8 @@ public class Privacy implements FieldProtector {
     return new SecretKeySpec(HexFormat.of().parseHex(hex), "AES");
   }
 
-  private void fence() {
+  @Override
+  public void requireCurrentKey() {
     if (db != null
         && db.one("select active_version from member_key_check where id=1 for share")
                 .i("active_version")
@@ -86,7 +87,7 @@ public class Privacy implements FieldProtector {
   }
 
   public String seal(String field, long id, String value) {
-    if (field.equals("place")) fence();
+    if (field.equals("place")) requireCurrentKey();
     return value.isEmpty()
         ? ""
         : Base64.getEncoder().encodeToString(crypt(true, field + ":" + id, value.getBytes(UTF_8)));
@@ -100,17 +101,6 @@ public class Privacy implements FieldProtector {
 
   public byte[] photo(boolean seal, long id, byte[] bytes) {
     return crypt(seal, "photo:" + id, bytes);
-  }
-
-  public void save(long id, Fields f) {
-    fence();
-    db.run(
-        "update member_child set protected_data=?,contact=?,caution=?,share_caution=? where id=?",
-        version,
-        seal("contact", id, f.opt("contact", 70)),
-        seal("caution", id, f.opt("caution", 180)),
-        f.yes("share_caution"),
-        id);
   }
 
   @jakarta.annotation.PostConstruct
@@ -224,59 +214,5 @@ public class Privacy implements FieldProtector {
   private String rewrite(Fields f, String name) {
     String raw = f.s(name);
     return seal(name, f.id(), f.i("v") == 0 ? raw : open(name, f.id(), raw));
-  }
-
-  @org.springframework.transaction.annotation.Transactional
-  public void attach(Actor a, long child, long record, byte[] encrypted) {
-    fence();
-    var c = db.one("select parent,media_blocked from member_child where id=? for update", child);
-    db.requireActiveFamily(c.id("parent"));
-    Fault.check(!c.yes("media_blocked"), "家庭已停用影像功能");
-    Fault.check(
-        db.run(
-                "update teaching_record set photo=?,protected_photo=? where id=? and child=? and"
-                    + " author=?",
-                encrypted,
-                version,
-                record,
-                child,
-                a.uid())
-            == 1,
-        "记录已变化");
-    audit(a, "photoWrite", record);
-  }
-
-  public long mediaConsent(Actor a, Fields f) {
-    a.require("STUDENT");
-    var c = db.child(a, f.id());
-    boolean block = f.range("blocked", 0, 1) == 1;
-    Fault.check(c.yes("media_blocked") != block, "影像授权已变化");
-    if (block) {
-      Fault.valid(f.text("confirm", 40).equals(c.s("name")), "请输入学员姓名确认清除全部照片");
-      db.run("update teaching_record set photo=null where child=? and photo is not null", c.id());
-      db.run("update member_guardian set allow_media=0 where child=?", c.id());
-    }
-    db.run("update member_child set media_blocked=?,revision=revision+1 where id=?", block, c.id());
-    db.run(
-        "insert into member_consent(child,guardian,actor,action,allow_media) values(?,?,?,?,?)",
-        c.id(),
-        a.uid(),
-        a.uid(),
-        block ? "mediaBlock" : "mediaResume",
-        !block);
-    return c.id();
-  }
-
-  public static final String ACTIVE =
-      " g.state='ACTIVE' and (g.expires is null or g.expires>now()) ";
-
-  public void audit(Actor a, String action, long id) {
-    db.run(
-        "insert into ops_audit(uid,kind,action,ref_id,trace) values(?,?,?,?,?)",
-        a.uid(),
-        a.role(),
-        action,
-        id,
-        org.slf4j.MDC.get("trace"));
   }
 }

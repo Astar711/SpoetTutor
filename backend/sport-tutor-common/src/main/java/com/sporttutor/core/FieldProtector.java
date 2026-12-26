@@ -4,6 +4,8 @@ package com.sporttutor.core;
 public interface FieldProtector {
   int version();
 
+  void requireCurrentKey();
+
   String open(String field, long id, String value);
 
   String seal(String field, long id, String value);

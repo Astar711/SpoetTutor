@@ -31,9 +31,10 @@ try{
     $null=Invoke-RestMethod "$base/login" -Method Post -Headers @{'X-Sport'='1'} -Body '{"login":"admin","password":"Sprint2026!","role":"ADMIN"}' -ContentType 'application/json' -SessionVariable cookie
     $d=Invoke-RestMethod "$base/dashboard" -WebSession $cookie
     if($d.accounts.Count -ne 4 -or $d.products.Count -ne 4 -or $d.slots.Count -ne 9){throw 'Missing or duplicated examples'}
-    $version='select count(*) from flyway_schema_history where success=1' | docker @compose exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_app) mysql -h127.0.0.1 -ust_app -NB sporttutor'
-    if($version -ne '16'){throw 'Unexpected Flyway baseline'}
-    Write-Output "PASS startup $attempt - 16 migrations, 4 accounts, 4 products, 9 lessons"
+    $expected=Get-ChildItem "$PSScriptRoot/../backend/sport-tutor-app/src/main/resources/db/migration" -Filter "V*.sql" -Name | Sort-Object
+    $version='select script from flyway_schema_history where success=1' | docker @compose exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_app) mysql -h127.0.0.1 -ust_app -NB sporttutor'
+    if($LASTEXITCODE -or (Compare-Object $expected @($version) -CaseSensitive)){throw 'Unexpected Flyway baseline'}
+    Write-Output "PASS startup $attempt - $($expected.Count) migrations, 4 accounts, 4 products, 9 lessons"
     Stop-Process -InputObject $svc
     $svc.WaitForExit()
   }

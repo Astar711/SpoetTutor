@@ -1,4 +1,8 @@
 <script setup>
+import SignInPanel from "./SignInPanel.vue";
+import WorkspaceNavigation from "./WorkspaceNavigation.vue";
+import ReportExport from "./ReportExport.vue";
+import ChoiceSearch from "./ChoiceSearch.vue";
 import DirectoryBoard from "./DirectoryBoard.vue";
 import { directories, directoryCommand } from "../../directory";
 
@@ -14,35 +18,24 @@ import { tradeCommand } from "../../orders";
 import OrderBoard from "./OrderBoard.vue";
 import BookingBoard from "./BookingBoard.vue";
 import { bookingCommand } from "../../booking";
-import { ref, computed, onMounted, watch } from "vue";
-import { roles, menus, yuan, can, visible } from "../../model";
+import { ref, computed, onMounted } from "vue";
+import { roles, yuan, can } from "../../model";
 import { forms, titles } from "../../forms";
 import { cards, actions } from "../../catalog";
 import { session, nonce, request, image, locked } from "../../api";
 
-const data = ref({}),
-  page = ref(""),
-  busy = ref(false),
+import { useOrderQuote } from "../../useOrderQuote";
+import { useWorkspace } from "../../useWorkspace";
+
+const { data, page, menu, clear, refresh, switching, navigate } =
+  useWorkspace();
+const busy = ref(false),
   message = ref(""),
   form = ref({}),
   dialog = ref(null);
 const trial = ref(null);
 const search = ref(""),
-  register = ref(false),
   suggestion = ref("");
-const auth = ref({
-  role: locked || "STUDENT",
-  login: "",
-  password: "",
-  name: "",
-  inviter: "",
-});
-const menu = computed(
-  () =>
-    menus[data.value.me?.role]
-      ?.split(" ")
-      .filter((name) => visible(data.value, name)) || [],
-);
 const directory = ref(null);
 const board = ref(null);
 const finances = ref(null);
@@ -60,12 +53,12 @@ const classTasks = computed(
     can(data.value, "scheduleRead"),
 );
 const tradePage = computed(() => ["订单", "退款"].includes(page.value));
-let dashboardDirty = false;
+
 let logoutPending = false;
+let pendingTab = "";
 function expired(e) {
   session();
-  data.value = {};
-  page.value = "";
+  clear();
   close();
   message.value = e.message;
 }
@@ -80,45 +73,40 @@ const entries = computed(() =>
 const tools = computed(() =>
   actions(page.value, data.value.me?.role).filter((op) => can(data.value, op)),
 );
+function choices(field) {
+  if (
+    field.key === "parent" ||
+    (field.key === "target" && ["campaign", "claim"].includes(dialog.value.op))
+  )
+    return "workspace/parents?scope=active";
+  if (dialog.value.op !== "order" || data.value.me.role !== "STUDENT")
+    return "";
+  const key = { offer_id: "offers", coupon: "coupons" }[field.key];
+  const campus = dialog.value.row.campus;
+  return key
+    ? "promotions/choices/" +
+        key +
+        "?product=" +
+        encodeURIComponent(form.value.product) +
+        (campus ? "&campus=" + encodeURIComponent(campus) : "")
+    : "";
+}
+function updateChoices(field, rows, append) {
+  const name =
+    { offer_id: "offers", coupon: "coupons" }[field.key] || "families";
+  const previous = data.value[name] || [];
+  const keep = append
+    ? previous
+    : previous.filter((row) => row.id === form.value[field.key]);
+  const ids = new Set(keep.map((item) => item.id));
+  data.value[name] = keep.concat(rows.filter((row) => !ids.has(row.id)));
+}
 const fields = computed(() =>
   dialog.value
     ? forms(data.value, dialog.value.op, form.value, dialog.value.row)
     : [],
 );
-const quote = ref(null);
-const selection = computed(() => {
-  if (dialog.value?.op !== "order") return null;
-  const v = form.value;
-  return Object.fromEntries(
-    ["child", "product", "slot", "pass_id", "coupon", "offer_id"]
-      .filter((key) => v[key])
-      .map((key) => [key, String(v[key])]),
-  );
-});
-watch(
-  selection,
-  (input, previous, onCleanup) => {
-    quote.value = null;
-    if (!input) return;
-    message.value = "";
-    let current = true;
-    const timer = setTimeout(async () => {
-      try {
-        const result = await request("orders/quotes", input);
-        if (current) quote.value = result;
-      } catch (e) {
-        if (!current) return;
-        if (e.status === 401) expired(e);
-        else message.value = e.message;
-      }
-    }, 120);
-    onCleanup(() => {
-      current = false;
-      clearTimeout(timer);
-    });
-  },
-  { flush: "sync" },
-);
+const { quote, selection } = useOrderQuote(dialog, form, message, expired);
 const submitLabel = computed(() => {
   const op = dialog.value?.op;
   if (op === "requestClosure")
@@ -138,24 +126,28 @@ const submitLabel = computed(() => {
       : "试算退款";
   return op === "order" ? "确认下单" : "确认";
 });
-function go(tab) {
-  page.value = tab;
-  if (dashboardDirty && !tradePage.value) run(refresh);
-  search.value = "";
-  message.value = "";
-  suggestion.value = "";
-  uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+async function go(tab) {
+  if (busy.value) {
+    pendingTab = tab;
+    return;
+  }
+  if (dialog.value) return;
+  try {
+    if (!(await navigate(tab))) return;
+    search.value = "";
+    message.value = "";
+    suggestion.value = "";
+    uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+  } catch (e) {
+    if (e.status === 401) expired(e);
+    else message.value = e.message;
+  }
 }
 function close() {
   dialog.value = null;
   trial.value = null;
   form.value = {};
   message.value = "";
-}
-function exportCash(type = "cash") {
-  // #ifdef H5
-  window.location.assign("/api/v1/export?type=" + type);
-  // #endif
 }
 function wechat(binding) {
   run(async () => {
@@ -179,7 +171,7 @@ async function run(fn) {
   } catch (e) {
     if (e.status === 401) {
       session();
-      data.value = {};
+      clear();
       dialog.value = null;
       trial.value = null;
       form.value = {};
@@ -187,25 +179,17 @@ async function run(fn) {
     message.value = e.message;
   } finally {
     busy.value = false;
-    // A refresh can overlap the first tap on logout. Process it after the in-flight call.
+    // A click can arrive while a successful write is still refreshing the board.
+    // Only the latest navigation matters. Never carry it into a different session.
+    const next = pendingTab;
+    pendingTab = "";
     if (logoutPending) {
       logoutPending = false;
       if (data.value.me) logout();
+    } else if (next && data.value.me && !dialog.value) {
+      await go(next);
     }
   }
-}
-async function refresh() {
-  const d = await request(
-    "dashboard?includeTrade=false&includeBooking=false&includePasses=false&includeTeaching=false&includeFinance=false&includeResources=false&includeMarketing=false&includeSupport=false",
-  );
-  dashboardDirty = false;
-  if (locked && d.me.role !== locked) {
-    session();
-    throw new Error("请使用对应身份登录");
-  }
-  data.value = d;
-  if (d.closure?.[0]?.state === "REQUEST" && !page.value) go("隐私");
-  if (!menu.value.includes(page.value)) go(menu.value[0]);
 }
 async function refreshPage() {
   if (finances.value)
@@ -220,17 +204,12 @@ async function refreshPage() {
     overview.value?.reload(),
   ]);
 }
-function login(values) {
-  // uni-app H5 throttles v-model input. Use the synchronous form snapshot on submit.
-  const credentials = { ...auth.value, ...values };
+function login(credentials, register) {
   run(async () => {
     session();
-    if (register.value) await request("register", credentials);
+    if (register) await request("register", credentials);
     const result = await request("login", credentials);
     session(result.token);
-    auth.value.password = "";
-    register.value = false;
-    page.value = "";
     await refresh();
   });
 }
@@ -242,9 +221,7 @@ function logout() {
   run(async () => {
     await request("logout", {});
     session();
-    data.value = {};
-    page.value = "";
-    auth.value.login = "";
+    clear();
   });
 }
 function defaults() {
@@ -293,6 +270,26 @@ function open(op, row = {}, title = "", args = {}) {
     return;
   }
   trial.value = null;
+  if (page.value === "学员" && op === "record") data.value.children = [row];
+  if (
+    page.value === "需求" &&
+    op === "schedule" &&
+    !data.value.products.length
+  ) {
+    return run(async () => {
+      const context = data.value;
+      const result = await request("workspace?section=SCHEDULE");
+      if (
+        context !== data.value ||
+        context.me.id !== result.me.id ||
+        context.me.role !== result.me.role
+      )
+        return;
+      Object.assign(context, result);
+      if (!context.products.length) throw new Error("请先发布课程");
+      open(op, row, title, args);
+    });
+  }
   form.value = { id: row.id, ...args };
   dialog.value = { op, row, title: title || titles[op], key: nonce() };
   message.value = "";
@@ -317,16 +314,15 @@ function save() {
         await request("closure", payload);
       } else await request("commands/withdrawClosure", payload, key);
       session();
-      data.value = {};
+      clear();
       close();
-      page.value = "";
       uni.showToast({ icon: "none", title: "已处理，请重新登录" });
       return;
     }
     if (op === "password") {
       await request("password", payload);
       session();
-      data.value = {};
+      clear();
       close();
       form.value = {};
       uni.showToast({ title: "请重新登录" });
@@ -388,14 +384,20 @@ function save() {
       await request(path, body, key);
     }
     close();
-    if (op === "order") go("订单");
-    if (op === "schedule") go("排课");
-    if (op === "watch") go("候补");
-    if (op === "submitTask") go("成长");
-    if (op === "assign") go("任务");
-    if (tradePage.value) {
-      dashboardDirty = true;
-      if (op !== "order") await board.value?.reload();
+    const target = {
+      order: "订单",
+      schedule: "排课",
+      watch: "候补",
+      submitTask: "成长",
+      assign: "任务",
+    }[op];
+    if (target && target !== page.value) {
+      search.value = "";
+      suggestion.value = "";
+      await refresh(target);
+      uni.pageScrollTo({ scrollTop: 0, duration: 0 });
+    } else if (op === "reviewClosure") {
+      await directory.value?.showReviewed(payload.id);
     } else await refreshPage();
     uni.showToast({ icon: "success", title: "操作成功" });
   });
@@ -419,100 +421,24 @@ onMounted(() =>
 </script>
 <template>
   <view class="shell">
-    <view v-if="!data.me" class="signin">
-      <view class="cover">
-        <view class="brand"><text class="mark">S</text> SPORTTUTOR</view>
-        <view class="motto">练好每一步<text class="accent">.</text></view>
-        <view class="tag">体育家教　 /　 专项训练与成长记录</view>
-        <view class="track"></view><view class="track inner"></view
-        ><view class="ball"></view>
-      </view>
-      <view class="access">
-        <view class="eyebrow">SPORTTUTOR　 /　 体育家教</view>
-        <view class="headline">{{
-          register ? "注册家庭账号" : "欢迎回来"
-        }}</view>
-        <view v-if="!locked && !register" class="choices">
-          <text
-            v-for="(title, key) in roles"
-            :key="key"
-            class="pill"
-            :class="{ selected: auth.role === key }"
-            @click="auth.role = key"
-            >{{ title }}</text
-          >
-        </view>
-        <view v-else class="sub">{{ roles[auth.role] }}</view>
-        <form @submit="login($event.detail.value)">
-          <input
-            class="entry"
-            name="login"
-            v-model="auth.login"
-            @blur="auth.login = $event.detail.value"
-            placeholder="登录账号"
-          />
-          <input
-            class="entry"
-            name="password"
-            v-model="auth.password"
-            password
-            placeholder="密码（至少 10 位）"
-            @confirm="login({ password: $event.detail.value })"
-          />
-          <input
-            v-if="register"
-            class="entry"
-            name="name"
-            v-model="auth.name"
-            placeholder="家长姓名"
-          />
-          <input
-            v-if="register"
-            class="entry"
-            name="inviter"
-            v-model="auth.inviter"
-            placeholder="教练邀请码（选填）"
-          />
-          <view class="error" v-if="message">{{ message }}</view>
-          <button class="primary full" :disabled="busy" form-type="submit">
-            {{ register ? "注册并登录" : "登录" }}
-          </button>
-        </form>
-        <button
-          v-if="locked && !register"
-          class="light full"
-          @click="wechat(false)"
-        >
-          微信登录
-        </button>
-        <view
-          v-if="auth.role === 'STUDENT'"
-          class="link"
-          @click="register = !register"
-          >{{ register ? "返回登录" : "首次使用？创建家庭账号" }}</view
-        >
-      </view>
-    </view>
+    <SignInPanel
+      v-if="!data.me"
+      :busy="busy"
+      :message="message"
+      @submit="login"
+      @wechat="wechat(false)"
+    />
     <view v-else class="workspace">
-      <view class="side">
-        <view class="brand"><text class="mark">S</text> 体育家教</view>
-        <view class="identity"
-          >{{ roles[data.me.role] }}　/　{{ data.me.name }}</view
-        >
-        <view class="nav">
-          <view
-            class="navitem"
-            v-for="tab in menu"
-            :key="tab"
-            :class="{ current: page === tab }"
-            @click="go(tab)"
-            >{{ tab }}</view
-          >
-        </view>
-        <view class="exit security" @click="open('password')">修改密码</view>
-        <view class="exit" @click="logout">退出登录</view>
-      </view>
-      <view class="content">
+      <WorkspaceNavigation
+        :me="data.me"
+        :menu="menu"
+        :page="page"
+        @go="go"
+        @security="open('password')"
+        @logout="logout"
+      />
+      <view v-if="switching" class="content empty">正在加载…</view>
+      <view v-else class="content">
         <view class="top">
           <view
             ><view class="eyebrow"
@@ -520,6 +446,15 @@ onMounted(() =>
             ><view class="headline">{{ page }}</view></view
           >
           <view class="buttons">
+            <!-- #ifdef H5 -->
+            <ReportExport
+              :key="page"
+              :data="data"
+              :page="page"
+              @expired="expired"
+              @error="message = $event"
+            />
+            <!-- #endif -->
             <button
               v-if="locked && page === '消息'"
               class="light"
@@ -527,42 +462,8 @@ onMounted(() =>
             >
               绑定当前微信
             </button>
-            <button
-              class="light"
-              v-if="page === '排课' && can(data, 'scheduleExport')"
-              @click="exportCash('schedule')"
-            >
-              导出课表
-            </button>
-            <button
-              class="light"
-              v-if="
-                page === '结算' &&
-                can(data, 'payrollExport') &&
-                data.me.role !== 'COACH'
-              "
-              @click="exportCash('payroll')"
-            >
-              导出月结单
-            </button>
-            <button
-              class="light"
-              v-if="
-                page === '订单' &&
-                can(data, 'ordersExport') &&
-                data.me.role !== 'STUDENT'
-              "
-              @click="exportCash('orders')"
-            >
-              导出订单
-            </button>
-            <button class="light" @click="run(refreshPage)">刷新</button>
-            <button
-              class="light"
-              v-if="page === '收支' && can(data, 'cashExport')"
-              @click="exportCash('cash')"
-            >
-              导出流水
+            <button class="light" :disabled="busy" @click="run(refreshPage)">
+              刷新
             </button>
             <button
               class="primary"
@@ -741,6 +642,13 @@ onMounted(() =>
             class="field"
           >
             <view class="caption">{{ field.title }}</view>
+            <ChoiceSearch
+              v-if="choices(field)"
+              :source="choices(field)"
+              :label="field.title"
+              @page="(rows, append) => updateChoices(field, rows, append)"
+              @expired="expired"
+            />
             <view class="rights" v-if="field.key === 'rights'">
               <text
                 class="pill"

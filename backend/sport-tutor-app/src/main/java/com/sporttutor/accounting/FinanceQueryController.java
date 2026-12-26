@@ -16,6 +16,11 @@ public class FinanceQueryController {
     this.finance = finance;
   }
 
+  @GetMapping("/overview")
+  public Overview overview(@AuthenticationPrincipal Actor actor) {
+    return finance.overview(actor);
+  }
+
   @GetMapping("/summary")
   public Summary summary(@AuthenticationPrincipal Actor actor) {
     return finance.summary(actor);

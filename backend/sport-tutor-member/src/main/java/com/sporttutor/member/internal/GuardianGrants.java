@@ -1,21 +1,13 @@
-package com.sporttutor.ops;
+package com.sporttutor.member.internal;
 
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
-import org.springframework.stereotype.Service;
+import com.sporttutor.member.api.FamilyMedia;
+import org.springframework.stereotype.Component;
 
-@Service
-public class Relationships {
-  private final Store db;
-
-  private final Privacy privacy;
-
-  public Relationships(Store db, Privacy privacy) {
-    this.privacy = privacy;
-    this.db = db;
-  }
-
+@Component
+record GuardianGrants(Store db, FamilyMedia records) {
   private void consent(Actor a, String action, long id) {
     db.run(
         "insert into member_consent(child,guardian,actor,action,share_scope,allow_media,expires)"
@@ -26,26 +18,7 @@ public class Relationships {
         id);
   }
 
-  public long apply(Actor a, String op, Fields f) {
-    if (op.equals("editChild")) {
-      db.child(a, f.id());
-      check(
-          db.run(
-                  "update member_child set"
-                      + " name=?,age=?,goal=?,grade=?,foundation=?,revision=revision+1"
-                      + " where id=? and revision=?",
-                  f.text("name", 36),
-                  f.range("age", 3, 100),
-                  f.text("goal", 150),
-                  f.opt("grade", 30),
-                  f.opt("foundation", 130),
-                  f.id(),
-                  f.i("revision"))
-              == 1,
-          "档案已有变化，请刷新");
-      if (a.is("STUDENT")) privacy.save(f.id(), f);
-      return f.id();
-    }
+  long apply(Actor a, String op, Fields f) {
     a.require("STUDENT");
     if (op.equals("invite")) {
       long child = f.id();
@@ -58,7 +31,7 @@ public class Relationships {
               f.text("login", 40));
       allow(user.id() != a.uid());
       db.run(
-          "update member_guardian set state='REVOKED' where child=? and expires<=now() and"
+          "update member_guardian set state='REVOKED',revision=revision+1 where child=? and expires<=now() and"
               + " state<>'REVOKED'",
           child);
       check(
@@ -97,7 +70,7 @@ public class Relationships {
             "已邀请或授权");
       }
       db.run(
-          "update member_guardian set share_scope=?,allow_media=?,expires=? where id=?",
+          "update member_guardian set share_scope=?,allow_media=?,expires=?,revision=revision+1 where id=?",
           scope,
           media,
           expires,
@@ -105,29 +78,31 @@ public class Relationships {
       consent(a, op, id);
       return id;
     }
-    var g =
-        db.one(
-            "select g.*,c.parent from member_guardian g join member_child c on c.id=g.child where"
-                + " g.id=? for update",
-            f.id());
+    valid(op.equals("acceptInvite") || op.equals("unbind"), "未知授权操作");
+    // Serialize with invite, media revocation and profile edits: learner before grant.
+    var target = db.one("select g.child from member_guardian g join member_child c on c.id=g.child"
+        + " where g.id=? and (g.guardian=? or c.parent=?)", f.id(), a.uid(), a.uid());
+    var child = db.one("select parent from member_child where id=? for update", target.id("child"));
+    var g = db.one("select * from member_guardian where id=? and child=? for update",
+        f.id(), target.id("child"));
+    long parent = child.id("parent");
     boolean accept = op.equals("acceptInvite");
-    if (accept) db.requireActiveFamily(g.id("parent"));
-    allow(g.id("guardian") == a.uid() || (!accept && g.id("parent") == a.uid()));
-    check(accept ? g.s("state").equals("INVITED") : !g.s("state").equals("REVOKED"), "授权状态已变化");
-    if (accept)
-      check(
-          db.run(
-                  "update member_guardian set state='ACTIVE',after_record=(select"
-                      + " coalesce(max(id),0) from teaching_record where child=?) where id=? and"
-                      + " (expires is null or expires>now())",
-                  g.id("child"),
-                  g.id())
-              == 1,
-          "邀请已过期");
-    else db.run("update member_guardian set state='REVOKED' where id=?", g.id());
+    allow(g.id("guardian") == a.uid() || (!accept && parent == a.uid()));
+    if (f.values().containsKey("revision"))
+      check(g.i("revision") == f.i("revision"), "邀请已更新，请刷新");
+    if (accept) {
+      db.requireActiveFamily(parent);
+      check(db.run("""
+          update member_guardian set state='ACTIVE',after_record=?,revision=revision+1
+          where id=? and revision=? and state='INVITED' and (expires is null or expires>now())
+          """, records.lastRecord(g.id("child")), g.id(), g.i("revision")) == 1, "邀请已过期或已处理");
+    } else {
+      check(db.run("update member_guardian set state='REVOKED',revision=revision+1"
+          + " where id=? and revision=? and state<>'REVOKED'", g.id(), g.i("revision")) == 1,
+          "授权状态已变化");
+    }
     consent(a, op, g.id());
-    db.notifyUser(
-        g.id("parent") == a.uid() ? g.id("guardian") : g.id("parent"),
+    db.notifyUser(parent == a.uid() ? g.id("guardian") : parent,
         accept ? "家庭共享已确认" : "家庭共享已终止");
     return g.id();
   }

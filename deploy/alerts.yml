@@ -31,3 +31,12 @@ groups:
         for: 2m
         labels: {severity: critical}
         annotations: {summary: '服务端错误率持续超过 2%'}
+
+      - alert: SportTutorCatalogInvalidation
+        expr: sum by (instance) (increase(sport_catalog_requests_total{job="sporttutor",outcome="invalidation_failed"}[5m])) > 0
+        labels: {severity: warning}
+        annotations: {summary: '课程目录失效失败，核查 Redis 可用性和下单核价'}
+      - alert: SportTutorPoolTimeout
+        expr: sum by (instance) (increase(hikaricp_connections_timeout_total{job="sporttutor"}[5m])) > 0
+        labels: {severity: critical}
+        annotations: {summary: '获取数据库连接超时，检查慢查询、提交耗时和连接占用'}

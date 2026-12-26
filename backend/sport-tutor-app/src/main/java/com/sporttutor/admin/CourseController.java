@@ -29,6 +29,13 @@ public class CourseController {
       @NotNull @PositiveOrZero Integer revision) {}
   public record Status(@NotNull @Min(0) @Max(1) Integer active, @NotNull @PositiveOrZero Integer revision) {}
 
+  @GetMapping("/packs")
+  public DirectoryFilter.Page packs(@AuthenticationPrincipal Actor actor,
+      @RequestParam(required=false) Long cursor, @RequestParam(defaultValue="20") int limit,
+      @RequestParam(required=false) String q) {
+    return reader.packs(actor, new DirectoryFilter(cursor, limit, q));
+  }
+
   @GetMapping
   public DirectoryFilter.Page list(@AuthenticationPrincipal Actor actor,
       @RequestParam(required=false) Long cursor, @RequestParam(defaultValue="20") int limit,

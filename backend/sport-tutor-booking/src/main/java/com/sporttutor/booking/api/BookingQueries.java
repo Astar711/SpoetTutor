@@ -19,12 +19,12 @@ public interface BookingQueries {
               String venue, String starts, String ends, int capacity, int minimum,
               String deadline, String request_id, String place, String status, String name,
               String kind, int duration, String sport, BigDecimal price, String teacher,
-              String venue_name, BigDecimal fee, BigDecimal premium, int occupied) {}
+              String venue_name, BigDecimal fee, BigDecimal premium, int occupied, int units, int cancel_hours) {}
 
   record Entry(String id, String slot, String child, String state, String makeup, String order_id,
                Integer score, String review, int published, String feedback, String starts,
                String ends, String coach, String venue, String product, String student,
-               String name, String kind, String teacher, String location) {}
+               String name, String kind, String teacher, String location, int attendance_revision) {}
 
   record Watch(String id, String slot, String child, String owner, String state, String created_at,
                String expires, String name, String student, String starts, String teacher) {}

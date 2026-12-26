@@ -39,16 +39,56 @@ public class StaffService implements StaffAdministration {
   public Map<String, Object> snapshot(Actor a) {
     var data = new LinkedHashMap<String, Object>();
     if (a.root()) {
-      policies.populate(data);
+      data.putAll(policies(a));
       data.put("accounts", db.rows(DIRECTORY + " order by a.id desc limit 500"));
-    } else if (a.is("ADMIN") && (a.can("child") || a.can("claim") || a.can("campaign"))) {
-      data.put("families", db.rows("""
-          select a.id,a.name,'STUDENT' roles from member_account a join member_role r on a.id=r.uid
-          where r.kind='STUDENT' and a.enabled=1 and r.granted=1 and a.lifecycle='ACTIVE'
-          order by a.id desc limit 500
-          """));
-    }
+    } else data.putAll(parents(a));
     return data;
+  }
+
+  @Override
+  public DirectoryFilter.Page parentPage(Actor a, DirectoryFilter filter) {
+    a.require("ADMIN");
+    Fault.allow(a.can("child") || a.can("claim") || a.can("campaign"));
+    return filter.read(db, """
+        select a.id,a.name,'STUDENT' roles from member_account a join member_role r on a.id=r.uid
+        where r.kind='STUDENT' and a.enabled=1 and r.granted=1 and a.lifecycle='ACTIVE'
+        """, "a.id", "concat_ws(' ',a.id,a.name)");
+  }
+
+  @Override
+  public Map<String, Object> parents(Actor a) {
+    if (!a.is("ADMIN") || !(a.can("child") || a.can("claim") || a.can("campaign"))) return Map.of();
+    return Map.of("families", db.rows("""
+        select a.id,a.name,'STUDENT' roles from member_account a join member_role r on a.id=r.uid
+        where r.kind='STUDENT' and a.enabled=1 and r.granted=1 and a.lifecycle='ACTIVE'
+        order by a.id desc limit 500
+        """));
+  }
+
+  @Override
+  public Map<String, Object> policies(Actor a) {
+    allow(a.root());
+    var data = new LinkedHashMap<String, Object>();
+    policies.populate(data);
+    return data;
+  }
+
+  @Override
+  public Map<String, Object> choices(Actor a) {
+    allow(a.root());
+    return Map.of("accounts", db.rows("select id,name,login from member_account"
+            + " where lifecycle='ACTIVE' order by id desc limit 500"),
+        "policies", db.rows("select id,name,kind from member_policy order by id desc"));
+  }
+
+  @Override
+  public Map<String, Object> assignees(Actor a) {
+    if (!a.is("ADMIN") || !a.can("assignTicket")) return Map.of();
+    return Map.of("accounts", db.rows("""
+        select a.id,a.name,a.enabled,'ADMIN' roles from member_account a
+        join member_role r on r.uid=a.id where r.kind='ADMIN' and r.granted=1
+        and a.enabled=1 and a.lifecycle='ACTIVE' order by a.id desc limit 500
+        """));
   }
 
   @Override

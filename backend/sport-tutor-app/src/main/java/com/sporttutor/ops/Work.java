@@ -4,57 +4,21 @@ import com.sporttutor.core.*;
 import com.sporttutor.trade.api.TradeFacade;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.TransactionDefinition;
-import org.springframework.transaction.support.TransactionTemplate;
+import com.sporttutor.booking.api.BookingInventory;
+import com.sporttutor.ops.JobRunner.Job;
 
 @Component
 public class Work {
   private final Store db;
-  private final com.sporttutor.booking.api.BookingInventory schedule;
+  private final BookingInventory schedule;
   private final TradeFacade trade;
-  private final TransactionTemplate tx;
+  private final JobRunner jobs;
 
-  public Work(
-      Store db,
-      TradeFacade trade,
-      com.sporttutor.booking.api.BookingInventory schedule,
-      org.springframework.transaction.PlatformTransactionManager manager) {
+  public Work(Store db, TradeFacade trade, BookingInventory schedule, JobRunner jobs) {
     this.db = db;
     this.schedule = schedule;
     this.trade = trade;
-    this.tx = new TransactionTemplate(manager);
-    tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
-  }
-
-  private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(Work.class);
-
-  // One failed row must not roll back a batch or starve another job.
-  private void scan(String job, String sql, java.util.function.LongConsumer action) {
-    if (!java.util.Set.of("PAYMENT", "WATCH", "ORDER", "GROUP").contains(job))
-      throw new IllegalArgumentException();
-
-    for (var row : db.rows(sql, job)) {
-      long id = new Fields(row).id();
-      try {
-        tx.executeWithoutResult(
-            t -> {
-              action.accept(id);
-              db.run("delete from ops_incident where job=? and ref_id=?", job, id);
-            });
-      } catch (RuntimeException ex) {
-        String type = ex.getClass().getSimpleName();
-        db.run(
-            """
-insert into ops_incident(job,ref_id,attempts,retry_at,last_error) values(?,?,1,now()+interval 15 second,?)
-on duplicate key update attempts=attempts+1,retry_at=timestampadd(second,least(3600,15*pow(2,least(8,attempts))),now()),last_error=?
-""",
-            job,
-            id,
-            type,
-            type);
-        log.warn("scheduled job={} row={} error={}", job, id, type);
-      }
-    }
+    this.jobs = jobs;
   }
 
   @Scheduled(fixedDelay = 60000)
@@ -78,34 +42,13 @@ on duplicate key update id=ops_event.id
 
   @Scheduled(fixedDelay = 3000)
   public void reconcile() {
-    scan(
-        "PAYMENT",
-        "select id from trade_mock_channel m where not exists(select 1 from ops_incident i where"
-            + " i.job=? and i.ref_id=m.id and (i.attempts>=6 or i.retry_at>now())) and"
-            + " state='CAPTURED' and due<=now() order by due limit 50",
-        trade::recoverPayment);
+    jobs.scan(Job.PAYMENT, trade::recoverPayment);
   }
 
   @Scheduled(fixedDelay = 10000)
   public void close() {
-    scan(
-        "WATCH",
-        "select distinct w.slot id from booking_watch w join booking_slot s on s.id=w.slot where"
-            + " not exists(select 1 from ops_incident i where i.job=? and i.ref_id=w.slot and"
-            + " (i.attempts>=6 or i.retry_at>now())) and ((w.state='OFFER' and w.expires<=now()) or"
-            + " (w.state='WAIT' and s.starts<=now())) limit 100",
-        schedule::promote);
-    scan(
-        "ORDER",
-        "select id from trade_order o where not exists(select 1 from ops_incident i where i.job=?"
-            + " and i.ref_id=o.id and (i.attempts>=6 or i.retry_at>now())) and state in"
-            + " ('PENDING','REVIEW') and expires<=now() order by expires limit 100",
-        trade::expire);
-    scan(
-        "GROUP",
-        "select id from booking_slot s where not exists(select 1 from ops_incident i where i.job=?"
-            + " and i.ref_id=s.id and (i.attempts>=6 or i.retry_at>now())) and status='OPEN' and"
-            + " deadline<=now() order by deadline limit 50",
-        trade::disband);
+    jobs.scan(Job.WATCH, schedule::promote);
+    jobs.scan(Job.ORDER, trade::expire);
+    jobs.scan(Job.GROUP, trade::disband);
   }
 }

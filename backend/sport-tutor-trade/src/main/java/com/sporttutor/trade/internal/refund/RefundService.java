@@ -1,10 +1,13 @@
 package com.sporttutor.trade.internal.refund;
 
 import static com.sporttutor.core.Fault.*;
+
+import com.sporttutor.trade.internal.payment.SettlementChannel;
 import static com.sporttutor.trade.internal.passbook.domain.PassBalance.Action.RESERVE;
 
 import com.sporttutor.trade.*;
 import com.sporttutor.core.*;
+import com.sporttutor.booking.api.ReservationLifecycle;
 import com.sporttutor.trade.internal.passbook.PassLedger;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,13 +22,18 @@ import com.sporttutor.trade.api.TradeFacade.RefundQuote;
 @Service
 public class RefundService {
   private final Store db;
+  private final SettlementChannel channel;
+  private final ReservationLifecycle reservations;
   private final EarningsLedger ledger;
   private final PassLedger passes;
   private final OrderLifecycle orders;
 
-  public RefundService(Store db, OrderLifecycle orders, PassLedger passes, EarningsLedger ledger) {
+  public RefundService(Store db, ReservationLifecycle reservations, OrderLifecycle orders, PassLedger passes,
+      EarningsLedger ledger, SettlementChannel channel) {
+    this.channel = channel;
     this.ledger = ledger;
     this.db = db;
+    this.reservations = reservations;
     this.passes = passes;
     this.orders = orders;
   }
@@ -40,7 +48,7 @@ public class RefundService {
     RefundQuote q = quote(a, f, o, true);
     if (!f.s("expected").isEmpty())
       check(q.amount().compareTo(f.money("expected")) == 0, "退款金额变化，请重新试算");
-    db.run("update booking_entry set state='PAUSED' where order_id=? and state='WAIT'", o.id());
+    reservations.pauseGroup(o.id());
     orders.transition(o, OrderState.REFUNDING);
     long refundId = db.add(
         "insert into trade_refund(requested_by,order_id,units,amount,reason,state,attended)"
@@ -170,10 +178,7 @@ public class RefundService {
     check(o.s("state").equals("REFUNDING"), "退款状态已改变");
     db.run("update trade_refund set state=? where id=?", approve ? "DONE" : "REJECTED", id);
     if (!approve) orders.transition(o, OrderState.PAID);
-    if (!approve
-        && db.count(
-                "select count(*) from booking_entry where order_id=? and state='PAUSED'", o.id())
-            > 0) orders.joinGroup(o.id());
+    if (!approve) reservations.resumeGroup(o.id());
     if (r.i("units") > 0) {
       boolean fullyReturned = passes.settleRefund(o.id(), id, r.i("units"), approve);
       if (approve) {
@@ -187,10 +192,7 @@ public class RefundService {
                         + " ('MOVED','LEAVE','CANCEL')",
                     o.id())
                 > 0)) {
-      db.run(
-          "update booking_entry set state='CANCEL' where order_id=? and state in"
-              + " ('BOOKED','LEAVE')",
-          o.id());
+      reservations.cancelRemaining(o.id());
       orders.transition(o, r.i("attended") > 0 ? OrderState.PARTIAL : OrderState.REFUNDED);
       if (r.i("attended") == 0) new Benefits(db).release(o);
       if (r.i("attended") == 0 && o.yes("return_coupon"))
@@ -202,33 +204,27 @@ public class RefundService {
         var net = o.dec("total").subtract(o.dec("refunded")).subtract(r.dec("amount"));
         ledger.refund(o.id("promoter"), o.id(), id, net, o.dec("promo_pct"));
       }
-      db.run(
-          "insert into trade_mock_channel(order_id,reference_id,amount,scenario,state,due) select"
-              + " order_id,?,?,'REFUND','POSTED',now() from trade_cash where reference_id=? and"
-              + " channel='MOCK'",
-          "REF-" + id,
-          r.dec("amount").negate(),
-          "PAY-" + o.id());
-      db.run(
-          "insert into trade_cash(order_id,reference_id,amount,channel) select order_id,?,?,channel"
-              + " from trade_cash where reference_id=?",
-          "REF-" + id,
-          r.dec("amount").negate(),
-          "PAY-" + o.id());
+      // A missing or misattributed original payment must roll back the entire refund.
+      var payment = db.one("""
+          select order_id,channel,amount from trade_cash where reference_id=? for update
+          """, "PAY-" + o.id());
+      check(payment.id("order_id") == o.id() && payment.dec("amount").compareTo(o.dec("total")) == 0,
+          "原收款不匹配，请先核账");
+      var reference = "REF-" + id;
+      var amount = r.dec("amount").negate();
+      if (payment.s("channel").equals("MOCK")) channel.post(o.id(), reference, amount, "REFUND");
+      db.run("insert into trade_cash(order_id,reference_id,amount,channel) values(?,?,?,?)",
+          o.id(), reference, amount, payment.s("channel"));
     }
     db.notifyUser(
         o.id("buyer"), o.s("title") + (approve ? " · 已退款 ¥" + r.s("amount") : " · 退款申请结束，已恢复原状态"));
   }
 
   public void disband(long slot) {
-    var s = db.one("select * from booking_slot where id=? for update", slot);
-    if (!s.s("status").equals("OPEN") || s.time("deadline").isAfter(LocalDateTime.now())) return;
-    db.run("update booking_slot set status='VOID' where id=?", slot);
-    for (var item :
-        db.rows(
-            "select order_id from booking_entry where slot=? and state in ('HOLD','WAIT','PAUSED')",
-            slot)) {
-      var o = orders.lock(new Fields(item).id("order_id"));
+    var ids = reservations.groupOrders(slot);
+    var group = ids.stream().map(orders::lock).toList();
+    if (!reservations.voidExpiredGroup(slot, ids)) return;
+    for (var o : group) {
       if (o.s("state").equals("PAID")) {
         long refund =
             request(

@@ -91,6 +91,13 @@ public class BookingCommandController {
     return execute(actor, key, "unblock", id);
   }
 
+  @PostMapping("/slots/{id}/stop")
+  public Result stop(@AuthenticationPrincipal Actor actor,
+      @RequestHeader("Idempotency-Key") String key, @PathVariable long id,
+      @Valid @RequestBody ChangeTime body) {
+    return execute(actor, key, "stopSlot", id, "starts", body.starts(), "reason", body.reason());
+  }
+
   @PostMapping("/slots/{id}/reschedule")
   public Result reschedule(@AuthenticationPrincipal Actor actor,
       @RequestHeader("Idempotency-Key") String key, @PathVariable long id,

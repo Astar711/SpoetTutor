@@ -14,12 +14,21 @@ final class Reports {
       where o.state in ('PAID','REFUNDED','REFUNDING','PARTIAL')
       group by o.id having actual is null or expected<>actual
       """;
+  // Channel exceptions win over cash-side findings for the same reference.
+  // Both sides have independent ID sequences; the page key includes the origin.
   static final String CHANNEL_GAP = """
-      select m.id,m.reference_id,m.amount,c.amount actual
+      select m.id,m.reference_id,m.amount,c.amount actual,m.order_id,1 origin,
+        case when m.state='EXCEPTION' then 'EXCEPTION' when c.id is null then 'CHANNEL_ONLY'
+             when not (c.order_id <=> m.order_id) then 'ORDER' else 'AMOUNT' end reason
       from trade_mock_channel m left join trade_cash c
         on c.reference_id=m.reference_id and c.channel='MOCK'
       where m.state='EXCEPTION' or (m.state='POSTED'
-        and (c.id is null or c.amount<>m.amount or c.order_id<>m.order_id))
+        and (c.id is null or not (c.amount <=> m.amount) or not (c.order_id <=> m.order_id)))
+      union all
+      select c.id,c.reference_id,m.amount,c.amount actual,c.order_id,0 origin,
+        if(m.id is null,'CASH_ONLY','STATE') reason
+      from trade_cash c left join trade_mock_channel m on m.reference_id=c.reference_id
+      where c.channel='MOCK' and (m.id is null or m.state not in ('POSTED','EXCEPTION'))
       """;
   static final String MONTHS = """
       select date_format(created_at,'%Y-%m') period,sum(if(amount>0,amount,0)) received,

@@ -12,9 +12,14 @@ if (Test-Path -LiteralPath $root) {
     return
 }
 New-Item -ItemType Directory -Path $root | Out-Null
-$sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-icacls.exe $root /inheritance:r /grant:r "*${sid}:(OI)(CI)F" | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'Cannot restrict secret directory access.' }
+if ($env:OS -eq 'Windows_NT') {
+    $sid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    icacls.exe $root /inheritance:r /grant:r "*${sid}:(OI)(CI)F" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot restrict secret directory access.' }
+} else {
+    chmod 700 -- $root
+    if ($LASTEXITCODE) {throw 'Cannot restrict secret directory access.'}
+}
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try {
     foreach ($name in $files) {

@@ -44,6 +44,19 @@ public class TeachingCommandController {
         () -> teaching.apply(actor, operation, input)));
   }
 
+  public record Correction(@NotBlank @Pattern(regexp="PRESENT|ABSENT") String expected,
+      @NotNull @PositiveOrZero Integer revision, @NotBlank @Size(max=160) String reason,
+      @Size(max=460) String feedback) {}
+
+  @PostMapping("/entries/{id}/correction")
+  public Result correct(@AuthenticationPrincipal Actor actor,
+      @RequestHeader("Idempotency-Key") String key, @PathVariable long id,
+      @Valid @RequestBody Correction body) {
+    Fault.valid(id > 0, "编号无效");
+    return execute(actor, key, "correctAttendance", "id", id, "revision", body.revision(),
+        "expected", body.expected(), "reason", body.reason(), "feedback", body.feedback());
+  }
+
   @PostMapping("/entries/{id}/checkin")
   public Result checkin(@AuthenticationPrincipal Actor actor,
       @RequestHeader("Idempotency-Key") String key, @PathVariable long id) {

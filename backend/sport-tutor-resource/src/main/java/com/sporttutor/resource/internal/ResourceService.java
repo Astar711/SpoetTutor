@@ -3,6 +3,7 @@ package com.sporttutor.resource.internal;
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
+import com.sporttutor.member.api.CoachAppointment;
 import com.sporttutor.resource.api.ResourceCommands;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
@@ -11,9 +12,11 @@ import org.springframework.transaction.annotation.*;
 @Transactional(propagation = Propagation.MANDATORY)
 public class ResourceService implements ResourceCommands {
   private final Store db;
+  private final CoachAppointment appointments;
   private final CoachProfiles profiles;
 
-  ResourceService(Store db, CoachProfiles profiles) {
+  ResourceService(Store db, CoachProfiles profiles, CoachAppointment appointments) {
+    this.appointments = appointments;
     this.db = db;
     this.profiles = profiles;
   }
@@ -79,11 +82,7 @@ public class ResourceService implements ResourceCommands {
     }
     check(db.run("update " + table + " set active=?,revision=revision+1 where id=? and revision=?",
         desired, id, current.i("revision")) == 1, "资源已变化");
-    if (coach) {
-      check(db.run("update member_role set granted=?,revision=revision+1"
-          + " where uid=? and kind='COACH' and granted=?", desired, id, active) == 1,
-          "教练任职缺失或状态不一致");
-    }
+    if (coach) appointments.setGranted(id, active == 1, desired == 1);
     return id;
   }
 }

@@ -1,7 +1,9 @@
 package com.sporttutor;
 
 import com.sporttutor.core.*;
+import com.sporttutor.member.api.FamilyProfiles;
 import com.sporttutor.ops.SupportReader;
+import com.sporttutor.ops.OperationsReader;
 import com.sporttutor.member.api.StaffAdministration;
 import com.sporttutor.trade.api.Promotions;
 import com.sporttutor.trade.api.CourseCatalog;
@@ -20,19 +22,23 @@ public class Dashboard {
   private final Promotions promotions;
   private final StaffAdministration staff;
   private final SupportReader support;
+  private final OperationsReader operations;
+  private final FamilyProfiles families;
   private final Store db;
   private final BookingQueries booking;
   private final PassQueries passes;
   private final FinanceQueries accounts;
   private final TeachingQueries teaching;
-  private final com.sporttutor.ops.Privacy privacy;
+  private final WorkspaceQueries queries;
   private final ResourceDirectory resources;
 
-  private final boolean simulation;
+
 
   public Dashboard(
       Store db,
+      FamilyProfiles families,
       SupportReader support,
+      OperationsReader operations,
       StaffAdministration staff,
       Promotions promotions,
       CourseCatalog courses,
@@ -40,12 +46,13 @@ public class Dashboard {
       PassQueries passes,
       FinanceQueries accounts,
       TeachingQueries teaching,
-      com.sporttutor.ops.Privacy privacy,
-      ResourceDirectory resources,
-      org.springframework.core.env.Environment env) {
-    this.simulation = env.matchesProfiles("local");
+      WorkspaceQueries queries,
+      ResourceDirectory resources) {
+
     this.db = db;
+    this.families = families;
     this.support = support;
+    this.operations = operations;
     this.staff = staff;
     this.promotions = promotions;
     this.courses = courses;
@@ -53,140 +60,39 @@ public class Dashboard {
     this.passes = passes;
     this.accounts = accounts;
     this.teaching = teaching;
-    this.privacy = privacy;
+    this.queries = queries;
     this.resources = resources;
   }
 
   @Transactional(readOnly = true)
   public Map<String, Object> view(Actor a, boolean includeTrade, boolean includeBooking, boolean includePasses, boolean includeTeaching, boolean includeFinance, boolean includeResources, boolean includeMarketing, boolean includeSupport) {
-    var data = new LinkedHashMap<String, Object>();
+    var data = queries.session(a);
     boolean admin = a.is("ADMIN"),
         student = a.is("STUDENT"),
         teacher = a.is("COACH"),
         site = a.is("CAMPUS"),
         finance = a.is("FINANCE");
     long uid = a.uid();
-    data.put("simulation", simulation);
     data.putAll(staff.snapshot(a));
-    if (a.grants() != null) data.put("permissions", a.grants());
-    data.put(
-        "me",
-        db.one("select id,name,login,? role from member_account where id=?", a.role(), uid)
-            .values());
-    if (student)
-      data.put(
-          "closure",
-          db.rows(
-              "select id,state,eligible_at,requested_at,decision from member_closure where uid=?"
-                  + " order by id desc limit 1",
-              uid));
     if (a.root()) {
-      data.put(
-          "closures",
-          db.rows(
-              "select id,uid,state,requested_at,eligible_at,eligible_at<=now()"
-                  + " ready,operator_id,completed_at,decision from member_closure order by"
-                  + " (state='REQUEST') desc,id desc limit 300"));
-      data.put("keyVersion", privacy.version());
-      data.put("keyHistory", db.rows("select * from member_key_history order by version_no desc"));
+      queries.closures(a, data);
+      queries.keys(a, data);
     }
     data.putAll(resources.snapshot(a, includeResources));
-    if (student) {
-      data.put(
-          "guardians",
-          db.rows(
-              """
-select g.id,g.state,g.share_scope,g.allow_media,g.expires,g.guardian,g.child,c.parent,if(g.guardian=? and g.state='INVITED',null,c.name) student,a.name other_name
-from member_guardian g join member_child c on c.id=g.child join member_account a on a.id=if(g.guardian=?,c.parent,g.guardian)
-where (g.guardian=? or c.parent=?) and g.state<>'REVOKED' and (g.expires is null or g.expires>now()) order by g.id desc
-""",
-              uid,
-              uid,
-              uid,
-              uid));
-      data.put(
-          "consents",
-          db.rows(
-              "select h.* from member_consent h join member_child c on h.child=c.id where"
-                  + " c.parent=? or h.guardian=? order by h.id desc limit 50",
-              uid,
-              uid));
-      data.put(
-          "shared",
-          db.rows(
-              """
-select c.id,c.name,c.goal,c.age,
-(select count(*) from booking_entry b where b.child=c.id and b.state='DONE') completed,
-(select min(s.starts) from booking_slot s join booking_entry b on b.slot=s.id where b.child=c.id and b.state='BOOKED' and s.starts>now()) upcoming
-from member_child c join member_guardian g on g.child=c.id where g.guardian=? and g.state='ACTIVE' and (g.expires is null or g.expires>now())
-""",
-              uid));
-    }
+    data.putAll(families.snapshot(a));
     data.putAll(support.snapshot(a, includeSupport));
     if (!finance && a.can("scheduleRead")) {
       data.put("products", courses.snapshot(a));
       if (includeBooking) data.putAll(booking.snapshot(a));
     }
-    if (admin || site)
-      data.put(
-          "utilization",
-          db.rows(
-              """
-select date_format(s.starts,'%Y-%m') period,s.campus,count(*) lessons,sum(s.capacity) seats,
-sum((select count(*) from booking_entry b where b.slot=s.id and b.state in ('BOOKED','PRESENT','DONE','ABSENT'))) occupied
-from booking_slot s where s.status<>'VOID' and (? is null or s.campus=?) group by period,s.campus order by period desc limit 120
-""",
-              site ? a.campus() : null, site ? a.campus() : null));
+    if ((admin || site) && a.can("scheduleRead")) queries.utilization(a, data);
     if ((admin || teacher || student) && (a.can("rosterRead") || a.can("teachingRead"))) {
-      String scope =
-          admin
-              ? ""
-              : student
-                  ? " where c.parent=" + uid
-                  : " where exists(select 1 from booking_entry b join booking_slot s on s.id=b.slot"
-                      + " where b.child=c.id and b.state in ('BOOKED','PRESENT','DONE') and"
-                      + " s.ends>now()-interval 30 day and s.coach="
-                      + uid
-                      + ")";
-      if (a.can("rosterRead")) {
-        var children =
-            db.rows(
-                "select"
-                    + " c.id,c.name,c.goal,c.age,c.media_blocked,c.share_caution,c.caution,c.grade,c.foundation,c.revision"
-                    + (teacher ? "" : ",c.parent,c.contact")
-                    + " from member_child c"
-                    + (admin
-                        ? " where c.parent in (select id from member_account where"
-                            + " lifecycle=\'ACTIVE\')"
-                        : scope)
-                    + (admin ? " order by c.id desc limit 500" : " order by c.id limit 500"));
-        for (var row : children) {
-          var f = new Fields(row);
-          if (!teacher)
-            row.put(
-                "contact",
-                student
-                    ? privacy.open("contact", f.id(), f.s("contact"))
-                    : f.s("contact").isEmpty() ? "" : "已保护");
-          row.put(
-              "caution",
-              student || teacher && f.yes("share_caution")
-                  ? privacy.open("caution", f.id(), f.s("caution"))
-                  : "");
-        }
-        data.put("children", children);
-      }
       if (includeTeaching && a.can("teachingRead")) data.putAll(teaching.snapshot(a));
     }
     if (student || admin) {
       if (includePasses && a.can("tradeRead")) data.putAll(passes.snapshot(a));
       if (a.can("marketingRead")) data.putAll(promotions.snapshot(a, includeMarketing));
-      data.put(
-          "requests",
-          db.rows(
-              "select r.*,c.name student from booking_request r join member_child c on c.id=r.child"
-                  + (admin ? "" : " where c.parent=" + uid)
-                  + " order by r.id desc limit 200"));
+      if (a.can("scheduleRead")) queries.requests(a, data);
     }
     if (includeTrade && (student || admin || finance) && a.can("tradeRead")) {
       String scope = student ? " where o.buyer=" + uid : "";
@@ -215,36 +121,13 @@ from booking_slot s where s.status<>'VOID' and (? is null or s.campus=?) group b
     }
     if (includeFinance && (admin || finance || teacher)
         && (a.can("payrollRead") || a.can("financeRead"))) data.putAll(accounts.snapshot(a));
-    if (admin)
-      data.put(
-          "outbox",
-          db.rows(
-              "select id,attempts,retry_at,last_error,created_at from ops_event where sent=0 order"
-                  + " by attempts desc,id limit 100"));
-    if (admin)
-      data.put(
-          "incidents", db.rows("select * from ops_incident order by attempts desc,id limit 100"));
-    if (admin && a.can("auditRead"))
-      data.put(
-          "audit",
-          db.rows(
-              "select "
-                  + (a.root() ? "*" : "id,uid,kind,action,ref_id,trace,created_at")
-                  + " from ops_audit order by id desc limit 120"));
-    if (admin && a.can("monitorRead")) {
-      data.put("signals", db.rows("select * from ops_signal order by metric"));
-      data.put(
-          "alerts",
-          db.rows(
-              "select a.*,s.title from ops_alert a join ops_signal s on a.metric=s.metric order by"
-                  + " (a.state='RESOLVED'),a.id desc limit 100"));
-    }
+    if (admin) operations.legacy(a, data);
     if (a.grants() != null) {
       data.keySet()
           .removeIf(
               key ->
                   !switch (key) {
-                    case "me", "resources", "notices", "coaches", "permissions", "simulation" ->
+                    case "me", "campuses", "notices", "coaches", "permissions", "simulation" ->
                         true;
                     case "venues",
                         "products",

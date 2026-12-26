@@ -25,6 +25,18 @@ public class Courses implements CourseCatalog {
       """;
 
   @Override
+  public DirectoryFilter.Page packs(Actor actor, DirectoryFilter filter) {
+    actor.require("STUDENT", "ADMIN", "CAMPUS");
+    actor.demand("scheduleRead");
+    return filter.read(db, """
+        select p.id,p.name,p.sport,p.kind,p.price,p.duration,p.units,p.valid_days,p.coach,
+               p.free_venue,p.cancel_hours,p.active,p.venue_credit,p.eligible_venues,p.eligible_grades,a.name teacher
+        from course_product p left join member_account a on a.id=p.coach
+        where p.active=1 and p.kind='PACK'
+        """, "p.id", "concat_ws(' ',p.name,p.sport,a.name)");
+  }
+
+  @Override
   public DirectoryFilter.Page list(Actor a, DirectoryFilter filter) {
     a.require("ADMIN", "CAMPUS");
     a.demand("scheduleRead");

@@ -1,0 +1,7 @@
+{
+  "jar": "58793FF53842BA604F837CFFE7A8F4CC94C2FDB2DCE28A530AED164C8458EEF9",
+  "mysql": "8.4.13",
+  "schema": "30",
+  "node": "v24.16.0",
+  "clock": "+08:00"
+}

@@ -4,6 +4,7 @@ import static com.sporttutor.core.Fault.*;
 import static com.sporttutor.teaching.internal.domain.Attendance.*;
 
 import com.sporttutor.core.*;
+import com.sporttutor.booking.api.ReservationLifecycle;
 import com.sporttutor.teaching.internal.domain.Attendance;
 import com.sporttutor.trade.Pricing;
 import com.sporttutor.trade.api.OrderLedger;
@@ -17,12 +18,14 @@ import org.springframework.transaction.annotation.*;
 @Transactional(propagation = Propagation.MANDATORY)
 public class AttendanceService {
   private final Store db;
+  private final ReservationLifecycle reservations;
   private final OrderLedger orders;
   private final PassRedemption passes;
   private final LessonEarnings earnings;
 
-  public AttendanceService(Store db, OrderLedger orders, PassRedemption passes, LessonEarnings earnings) {
+  public AttendanceService(Store db, ReservationLifecycle reservations, OrderLedger orders, PassRedemption passes, LessonEarnings earnings) {
     this.db = db;
+    this.reservations = reservations;
     this.orders = orders;
     this.passes = passes;
     this.earnings = earnings;
@@ -71,8 +74,7 @@ public class AttendanceService {
       var order = locked.get(entry.id("order_id"));
       action.validate(order.s("state"), entry.s("state"), slot.time("starts"), now);
       if (action == CHECK_IN) {
-        check(db.run("update booking_entry set state='PRESENT' where id=? and state='BOOKED'",
-            entry.id()) == 1, "签到状态已变化");
+        reservations.checkIn(entry.id());
       } else {
         fulfill(entry, slot, order, action, input.text("feedback", 460), YearMonth.from(now));
       }
@@ -80,6 +82,43 @@ public class AttendanceService {
     if (!batch) return input.id();
     return db.add("insert into teaching_batch(slot,author,action,affected) values(?,?,?,?)",
         slotId, actor.uid(), operation, candidates.size());
+  }
+
+  // Never redeem a pass twice. An absence already consumed the unit and fixed the service value.
+  public long correct(Actor actor, Fields input) {
+    allow(actor.root());
+    long entry = input.id();
+    boolean undo = input.choice("expected", "PRESENT", "ABSENT").equals("PRESENT");
+    String reason = input.text("reason", 160);
+    int revision = input.range("revision", 0, Integer.MAX_VALUE - 1);
+    var source = db.one("select order_id,slot from booking_entry where id=?", entry);
+    var order = orders.lock(source.id("order_id"));
+    check(order.s("state").equals("PAID"), "退款中或已退款，无法直接纠错");
+    var slot = db.one("""
+        select id,coach,campus,pay_mode mode,pay_rate rate_coach from booking_slot where id=? for update
+        """, source.id("slot"));
+    var current = db.one("""
+        select slot,order_id,child,pass_id,fulfilled_at,value_served from booking_entry where id=? for update
+        """, entry);
+    check(current.id("slot") == slot.id() && current.id("order_id") == order.id(), "预约已变化");
+    reservations.correctAttendance(entry, revision, undo, undo ? null : input.text("feedback", 460));
+    if (!undo) {
+      check(current.get("fulfilled_at") != null && current.get("value_served") != null
+          && slot.get("mode") != null && slot.get("rate_coach") != null, "缺少历史课酬或消课数据，需人工核查");
+      var period = YearMonth.from(current.time("fulfilled_at"));
+      db.one("select id from resource_coach where id=? for share", slot.id("coach"));
+      check(db.count("select count(*) from finance_bill where coach=? and period=?",
+          slot.id("coach"), period.toString()) == 0, "原月份已出账，请走人工核账");
+      Long origin = current.ref("pass_id") == null ? null :
+          db.one("select origin from trade_pass where id=?", current.id("pass_id")).id("origin");
+      earnings.post(slot, entry, current.dec("value_served"), order, origin, period);
+    }
+    db.run("""
+        insert into teaching_correction(entry_id,revision,operator_id,previous_state,new_state,reason)
+        values(?,?,?,?,?,?)
+        """, entry, revision, actor.uid(), input.s("expected"), undo ? "BOOKED" : "DONE", reason);
+    db.notifyUser(order.id("buyer"), undo ? "误签到已撤销，预约已恢复" : "缺勤已更正为完课，课时未重复扣减");
+    return entry;
   }
 
   private List<Fields> candidates(long slot, Long entry, Attendance action) {
@@ -103,10 +142,8 @@ public class AttendanceService {
       value = value.add(receipt.value());
       origin = receipt.origin();
     }
-    check(db.run("""
-        update booking_entry set state=?,feedback=?,fulfilled_at=now(),value_served=?
-        where id=? and state=?
-        """, action.to, feedback, value, entry.id(), action.from) == 1, "出勤状态已变化");
+    reservations.complete(entry.id(), action == FINISH
+        ? ReservationLifecycle.Outcome.DONE : ReservationLifecycle.Outcome.ABSENT, feedback, value);
     if (action == FINISH) earnings.post(slot, entry.id(), value, order, origin, period);
     var child = db.one("select parent from member_child where id=?", entry.id("child"));
     db.notifyUser(child.id("parent"), action == ABSENT ? "缺勤已登记" : "课程已完成，请查看教练反馈");

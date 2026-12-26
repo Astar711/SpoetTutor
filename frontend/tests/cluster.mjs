@@ -576,3 +576,28 @@ assert.equal(+account25.revision, 1);
 console.log(
   "PASS V25 concurrent session revocations increment account version once",
 );
+
+const signal = (
+  await request(0, "workspace?section=MONITOR", null, admin)
+).signals.find((x) => x.metric === "job_errors");
+const thresholdChanges = await Promise.all(
+  [0, 1].map((i) =>
+    request(
+      i,
+      "operations/signals/threshold",
+      {
+        metric: signal.metric,
+        revision: signal.revision,
+        threshold: signal.threshold_value,
+        reason: "并发阈值版本 " + tag,
+      },
+      admin,
+      randomUUID(),
+      true,
+    ),
+  ),
+);
+assert.deepEqual(thresholdChanges.map((x) => x.status).sort(), [200, 409]);
+console.log(
+  "PASS V30 concurrent threshold updates accept exactly one revision",
+);

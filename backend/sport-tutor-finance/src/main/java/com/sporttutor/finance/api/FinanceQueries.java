@@ -19,6 +19,8 @@ public interface FinanceQueries {
   Page list(Actor actor, View view, Filter filter);
   Statement statement(Actor actor, long id, String cursor, int limit);
   Page lines(Actor actor, long id, Integer revision, String cursor, int limit);
+  record Overview(Map<String, ?> totals, Map<String, ?> liability) {}
+  Overview overview(Actor actor);
   Summary summary(Actor actor);
   Map<String, Object> snapshot(Actor actor);
   List<Map<String, Object>> export(Actor actor, boolean payroll, long before);

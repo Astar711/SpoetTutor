@@ -23,7 +23,7 @@ public class Timetable implements BookingQueries {
   private static final String SLOT_SELECT = """
       select /*+ JOIN_PREFIX(s) NO_BNL() */
         s.id,s.product,s.series_id,s.coach,s.campus,s.venue,s.starts,s.ends,s.capacity,
-        s.minimum,s.deadline,s.request_id,s.place,s.status,p.name,p.kind,p.duration,p.sport,p.price,
+        s.minimum,s.deadline,s.request_id,s.place,s.status,p.name,p.kind,p.duration,p.sport,p.price,p.units,p.cancel_hours,
         a.name teacher,v.name venue_name,coalesce(v.fee,0) fee,t.premium,c.parent requester,
       """ + OCCUPIED + """
          occupied from booking_slot s join course_product p on p.id=s.product
@@ -32,7 +32,7 @@ public class Timetable implements BookingQueries {
         left join member_child c on c.id=r.child
       """;
   private static final String ENTRY_SELECT = """
-      select b.id,b.slot,b.child,b.state,b.makeup,b.order_id,b.score,b.review,b.published,b.feedback,
+      select b.id,b.slot,b.child,b.state,b.attendance_revision,b.makeup,b.order_id,b.score,b.review,b.published,b.feedback,
         s.starts,s.ends,s.coach,s.venue,s.product,c.name student,p.name,p.kind,a.name teacher,
         coalesce(v.name,s.place) location from booking_entry b join booking_slot s on s.id=b.slot
         join member_child c on c.id=b.child join course_product p on p.id=s.product
@@ -183,7 +183,7 @@ public class Timetable implements BookingQueries {
         r.get("minimum") == null ? 1 : r.i("minimum"),nullable(r,"deadline"),
         nullable(r,"request_id"),place,r.s("status"),r.s("name"),r.s("kind"),r.i("duration"),
         r.s("sport"),r.dec("price"),r.s("teacher"),nullable(r,"venue_name"),r.dec("fee"),
-        r.dec("premium"),r.i("occupied"));
+        r.dec("premium"),r.i("occupied"),r.i("units"),r.i("cancel_hours"));
   }
 
   private static String nullable(Fields row, String key) {
@@ -214,7 +214,7 @@ public class Timetable implements BookingQueries {
           r.s("order_id"),r.get("score") == null ? null : r.i("score"),nullable(r,"review"),
           r.i("published"),nullable(r,"feedback"),r.s("starts"),r.s("ends"),r.s("coach"),
           nullable(r,"venue"),r.s("product"),r.s("student"),r.s("name"),r.s("kind"),
-          r.s("teacher"),location);
+          r.s("teacher"),location,r.i("attendance_revision"));
     });
   }
 

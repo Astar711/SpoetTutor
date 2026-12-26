@@ -139,7 +139,7 @@ public class Accounts {
     cache
         .opsForValue()
         .set(
-            "st:session:" + token,
+            sessionKey(token),
             id + ":" + role + ":" + account.s("revision") + ":" + account.s("role_revision"),
             Duration.ofHours(8));
     db.run(
@@ -154,9 +154,20 @@ public class Accounts {
     return !Set.of("STUDENT", "COACH").contains(role);
   }
 
+  // A Redis key listing must not expose live bearer credentials.
+  static String sessionKey(String token) {
+    try {
+      var digest = java.security.MessageDigest.getInstance("SHA-256");
+      return "st:session:v2:" + HexFormat.of().formatHex(
+          digest.digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException e) {
+      throw new IllegalStateException("Missing session digest", e);
+    }
+  }
+
   public Actor resolve(String token, boolean cookie) {
     if (token == null || token.length() != 72) return null;
-    String value = cache.opsForValue().get("st:session:" + token);
+    String value = cache.opsForValue().get(sessionKey(token));
     if (value == null) return null;
     var parts = value.split(":");
     if (parts.length != 4 || web(parts[1]) != cookie) return null;
@@ -184,6 +195,6 @@ public class Accounts {
   }
 
   public void logout(String token) {
-    cache.delete("st:session:" + token);
+    cache.delete(sessionKey(token));
   }
 }

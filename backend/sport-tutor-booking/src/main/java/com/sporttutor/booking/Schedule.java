@@ -1,6 +1,7 @@
 package com.sporttutor.booking;
 
 import com.sporttutor.booking.internal.EntryChanges;
+import com.sporttutor.booking.internal.LessonFeedback;
 import com.sporttutor.booking.internal.PlanningService;
 import com.sporttutor.booking.internal.Waitlist;
 
@@ -17,8 +18,10 @@ public class Schedule implements BookingCommands {
   private final PlanningService planning;
   private final EntryChanges changes;
   private final Waitlist waiting;
+  private final LessonFeedback feedback;
 
-  public Schedule(PlanningService planning, EntryChanges changes, Waitlist waiting) {
+  public Schedule(PlanningService planning, EntryChanges changes, Waitlist waiting, LessonFeedback feedback) {
+    this.feedback = feedback;
     this.planning = planning;
     this.changes = changes;
     this.waiting = waiting;
@@ -28,9 +31,11 @@ public class Schedule implements BookingCommands {
   public long apply(Actor actor, String op, Fields input) {
     actor.demand(op);
     return switch (op) {
+      case "request", "withdraw", "review", "publish", "hide" -> feedback.apply(actor, op, input);
       case "schedule" -> planning.schedule(actor, input);
       case "shift" -> planning.shifts(actor, input);
       case "block", "unblock" -> planning.block(actor, input, op.equals("unblock"));
+      case "stopSlot" -> planning.stop(actor, input);
       case "reschedule" -> planning.reschedule(actor, input);
       case "substitute" -> planning.substitute(actor, input);
       case "watch", "unwatch" -> waiting.watch(actor, input, op.equals("unwatch"));

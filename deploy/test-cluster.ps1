@@ -16,6 +16,7 @@ try {
   if($i -ge 60){throw 'Second instance timed out'}
   node "$PSScriptRoot/../frontend/tests/cluster.mjs"
   if($LASTEXITCODE){throw 'Multi-instance checks failed'}
+  & "$PSScriptRoot/test-job-claims.ps1"
 } finally {
   if(!$svc.HasExited){Stop-Process -InputObject $svc }
 }

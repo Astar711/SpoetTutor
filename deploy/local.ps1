@@ -22,7 +22,9 @@ foreach ($name in @('sport.privacy.key','sport.metrics.token')) {
 }
 $env:SPORT_MQ_PASSWORD=[IO.File]::ReadAllText($file)
 $env:SPORTTUTOR_SECRETS=(Split-Path $file).Replace('\','/')+'/'
-$env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User')
+if (!$env:JAVA_HOME -and $env:OS -eq 'Windows_NT') {
+    $env:JAVA_HOME=[Environment]::GetEnvironmentVariable('JAVA_HOME','User')
+}
 if (!$env:JAVA_HOME) {throw 'Set JAVA_HOME to JDK 21'}
-$env:Path="$env:JAVA_HOME\bin;$env:Path"
+$env:PATH=(Join-Path $env:JAVA_HOME 'bin')+[IO.Path]::PathSeparator+$env:PATH
 $env:SPRING_PROFILES_ACTIVE='local'

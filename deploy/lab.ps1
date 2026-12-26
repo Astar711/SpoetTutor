@@ -1,7 +1,7 @@
 # Dot-source only from the disposable tests. Child environments are confined to this PowerShell process.
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/local.ps1"
-$jar=(Resolve-Path "$PSScriptRoot/../backend/sport-tutor-app/target/sport-tutor-app-0.1.0-SNAPSHOT.jar").Path
+$jar=Join-Path $PSScriptRoot '../backend/sport-tutor-app/target/sport-tutor-app-0.1.0-SNAPSHOT.jar'
 $env:SPORT_PRIVACY_KEY=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
 $env:SPORT_PRIVACY_VERSION='1'
 $env:SPORT_PRIVACY_PREVIOUS=$null
@@ -29,7 +29,10 @@ function Start-SportLab($lab){
 function Start-SportApp($lab,[string]$tag,[switch]$ExpectFailure){
  Set-SportLab $lab
  $log="$PSScriptRoot/../logs/lab-$($lab.Num)-$tag.log"
- $lab.Service=Start-Process "$env:JAVA_HOME/bin/java.exe" -WorkingDirectory (Split-Path $PSScriptRoot -Parent) -ArgumentList @('-Xmx448m','-jar',('"'+$jar+'"')) -WindowStyle Hidden -RedirectStandardOutput $log -RedirectStandardError "$log.err.log" -PassThru
+ $java=Join-Path $env:JAVA_HOME 'bin/java'
+ $options=@{}
+ if($env:OS -eq 'Windows_NT'){$options.WindowStyle='Hidden';$java+='.exe'}
+ $lab.Service=Start-Process $java @options -WorkingDirectory (Split-Path $PSScriptRoot -Parent) -ArgumentList @('-Xmx448m','-jar',('"'+$jar+'"')) -RedirectStandardOutput $log -RedirectStandardError "$log.err.log" -PassThru
  for($i=0;$i -lt 75;$i++){
   Start-Sleep 1
   if($lab.Service.HasExited){

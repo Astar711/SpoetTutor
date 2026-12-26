@@ -13,7 +13,8 @@ function Invoke-QaAction([string]$op,[hashtable]$payload) {
   Invoke-RestMethod "$base/commands/$op" -WebSession $session -ContentType 'application/json' -Method Post -Headers @{'X-Sport'='1';'Idempotency-Key'=[guid]::NewGuid().ToString('N')} -Body ($payload|ConvertTo-Json)
 }
 function Get-QaValue([string]$sql) {
-  $result=$sql | docker @compose exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_app) mysql -h127.0.0.1 -ust_app -NB sporttutor'
+  # Match the application pool. MySQL CLI otherwise uses the container's UTC clock for DATETIME.
+  $result="SET time_zone = '+08:00'; $sql" | docker @compose exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_app) mysql -h127.0.0.1 -ust_app -NB sporttutor'
   if($LASTEXITCODE){throw 'QA database unavailable'}
   return $result
 }
@@ -42,7 +43,18 @@ if((Get-QaValue "select count(*) from ops_notice where id=$id") -ne '1'){throw '
 Write-Output 'PASS broker restored: notice arrived'
 # Simulate process death after the inbox commit and before the publisher recorded confirmation.
 Get-QaValue "update ops_event set sent=0,lease=null,attempts=1,retry_at=now()+interval 1 hour where id=$id and body='$subject'" | Out-Null
-Invoke-QaAction retryEvent @{id=$id;reason='QA replay'} | Out-Null
+$revision=[int](Get-QaValue "select revision from ops_event where id=$id")
+$retry="$base/operations/outbox/$id/retry"
+$headers=@{'X-Sport'='1';'Idempotency-Key'=[guid]::NewGuid().ToString('N')}
+$rejected=Invoke-WebRequest $retry -WebSession $session -Method Post -Headers $headers -ContentType 'application/json' -Body (@{reason='QA stale replay';revision=($revision+1)}|ConvertTo-Json) -SkipHttpErrorCheck
+if($rejected.StatusCode -ne 409){throw 'Stale replay revision accepted'}
+$headers['Idempotency-Key']=[guid]::NewGuid().ToString('N')
+$payload=@{reason='QA replay';revision=$revision}|ConvertTo-Json
+foreach($attempt in 1..2) {
+  $response=Invoke-RestMethod $retry -WebSession $session -Method Post -Headers $headers -ContentType 'application/json' -Body $payload
+  if($response.id -ne $id){throw 'Replay idempotency failed'}
+}
+Write-Output 'PASS stale event revision rejected and replay idempotent'
 for($i=0;$i -lt 20;$i++){
   Start-Sleep 1
   if((Get-QaValue "select count(*) from ops_event where id=$id and sent>0") -eq '1'){break}

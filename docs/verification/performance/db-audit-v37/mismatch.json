@@ -1,0 +1,8 @@
+{
+  "orderDifferences": 0,
+  "channelDifferences": 2,
+  "reasons": [
+    "CHANNEL_ONLY",
+    "CASH_ONLY"
+  ]
+}

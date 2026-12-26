@@ -58,6 +58,13 @@ public class ResourceReader implements ResourceDirectory {
   }
 
   @Override
+  public java.util.List<Map<String, Object>> campusChoices(Actor actor) {
+    actor.require("STUDENT");
+    actor.demand("scheduleRead");
+    return db.rows("select id,name from resource_campus where active=1 order by id");
+  }
+
+  @Override
   public Map<String, Object> snapshot(Actor a, boolean details) {
     var data = new LinkedHashMap<String, Object>();
     boolean site = a.is("CAMPUS");

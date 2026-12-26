@@ -29,6 +29,15 @@ public class PromotionController {
   public record Status(@NotNull @Min(0) @Max(1) Integer active, @NotNull @PositiveOrZero Integer revision,
       @Size(max=170) String reason) {}
 
+  @GetMapping("/choices/{collection:offers|coupons}")
+  public DirectoryFilter.Page choices(@AuthenticationPrincipal Actor actor, @PathVariable String collection,
+      @RequestParam long product, @RequestParam(required=false) Long campus,
+      @RequestParam(required=false) Long cursor, @RequestParam(defaultValue="20") int limit,
+      @RequestParam(required=false) String q) {
+    var view = collection.equals("offers") ? Promotions.View.OFFERS : Promotions.View.COUPONS;
+    return reader.choices(actor, view, product, campus, new DirectoryFilter(cursor, limit, q));
+  }
+
   @GetMapping("/{collection}")
   public DirectoryFilter.Page list(@AuthenticationPrincipal Actor actor, @PathVariable String collection,
       @RequestParam(required=false) Long cursor, @RequestParam(defaultValue="20") int limit,

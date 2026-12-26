@@ -4,10 +4,12 @@ import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.booking.api.BookingCommands;
 import com.sporttutor.core.*;
+import com.sporttutor.member.api.FamilyProfiles;
 import com.sporttutor.member.api.StaffAdministration;
 import com.sporttutor.trade.api.Promotions;
 import com.sporttutor.trade.api.CourseCatalog;
 import com.sporttutor.ops.Operations;
+import com.sporttutor.ops.Monitor;
 import com.sporttutor.teaching.api.TeachingCommands;
 import com.sporttutor.finance.api.FinanceCommands;
 import com.sporttutor.trade.api.TradeFacade;
@@ -19,50 +21,50 @@ public class Commands {
   private final CourseCatalog courses;
   private final Promotions promotions;
   private final StaffAdministration staff;
-  private final Store db;
-  private final com.sporttutor.ops.Privacy privacy;
-  private final com.sporttutor.ops.RosterImport roster;
+  private final FamilyProfiles families;
+  private final Monitor monitor;
+  private final com.sporttutor.member.api.RosterImport roster;
   private final TradeFacade trade;
   private final PassExtensions extensions;
   private final CommandExecutor executor;
   private final Operations operations;
+  private final com.sporttutor.ops.Closure closure;
   private final com.sporttutor.resource.api.ResourceCommands resources;
-  private final com.sporttutor.ops.Relationships relationships;
   private final BookingCommands booking;
   private final TeachingCommands teaching;
   private final FinanceCommands finance;
   private final org.springframework.context.ApplicationEventPublisher events;
 
   public Commands(
-      Store db,
+      Monitor monitor,
+      FamilyProfiles families,
       StaffAdministration staff,
       Promotions promotions,
       CourseCatalog courses,
-      com.sporttutor.ops.Privacy privacy,
-      com.sporttutor.ops.RosterImport roster,
+      com.sporttutor.member.api.RosterImport roster,
       TradeFacade trade,
       PassExtensions extensions,
       CommandExecutor executor,
       Operations operations,
+      com.sporttutor.ops.Closure closure,
       com.sporttutor.resource.api.ResourceCommands resources,
-      com.sporttutor.ops.Relationships relationships,
       BookingCommands booking,
       TeachingCommands teaching,
       FinanceCommands finance,
       org.springframework.context.ApplicationEventPublisher events) {
     this.events = events;
-    this.db = db;
+    this.monitor = monitor;
+    this.families = families;
     this.staff = staff;
     this.promotions = promotions;
     this.courses = courses;
-    this.privacy = privacy;
     this.roster = roster;
     this.trade = trade;
     this.extensions = extensions;
     this.executor = executor;
     this.operations = operations;
+    this.closure = closure;
     this.resources = resources;
-    this.relationships = relationships;
     this.booking = booking;
     this.teaching = teaching;
     this.finance = finance;
@@ -86,9 +88,9 @@ public class Commands {
         return f.choice("target", "product", "coach", "venue").equals("product")
             ? courses.apply(a, op, f) : resources.apply(a, op, f);
       case "withdrawClosure", "reviewClosure":
-        return com.sporttutor.ops.Closure.finish(db, extensions, a, f, op.equals("withdrawClosure"));
+        return closure.finish(a, f, op.equals("withdrawClosure"));
       case "threshold", "acknowledge":
-        return com.sporttutor.ops.Monitor.update(db, a, f, op.equals("threshold"));
+        return monitor.update(a, f, op.equals("threshold"));
       case "offer", "pauseOffer", "claim", "campaign", "pauseCampaign":
         return promotions.apply(a, op, f);
       case "extend", "extendDecision":
@@ -99,55 +101,14 @@ public class Commands {
         return uid;
       case "policy", "authorize", "accountState", "revoke":
         return staff.apply(a, op, f);
-      case "mediaConsent":
-        return privacy.mediaConsent(a, f);
-      case "invite", "acceptInvite", "unbind", "editChild":
-        return relationships.apply(a, op, f);
+      case "child", "editChild", "invite", "acceptInvite", "unbind", "mediaConsent":
+        return families.apply(a, op, f);
       case "importRoster":
         return roster.apply(a, f);
-      case "child":
-        {
-          a.require("STUDENT", "ADMIN");
-          long parent = a.is("ADMIN") ? f.id("parent") : a.uid();
-          db.one(
-              "select uid from member_role r join member_account m on m.id=r.uid where"
-                  + " kind='STUDENT' and granted=1 and lifecycle='ACTIVE' and uid=? for share",
-              parent);
-          long id =
-              db.add(
-                  "insert into member_child(parent,name,goal,age,protected_data) values(?,?,?,?,1)",
-                  parent,
-                  f.text("name", 36),
-                  f.text("goal", 150),
-                  f.range("age", 3, 100));
-          privacy.save(id, f);
-          return id;
-        }
-      case "request":
-        {
-          db.child(a, f.id("child"));
-          return db.add(
-              "insert into booking_request(child,kind,detail) values(?,?,?)",
-              f.id("child"),
-              f.choice("kind", "GROUP", "CUSTOM"),
-              f.text("detail", 460));
-        }
-      case "withdraw":
-        {
-          a.require("STUDENT");
-          check(
-              db.run(
-                      "update booking_request r join member_child c on c.id=r.child set"
-                          + " r.state='CANCEL' where r.id=? and c.parent=? and r.state='OPEN'",
-                      f.id(),
-                      a.uid())
-                  == 1,
-              "不可撤回");
-          return f.id();
-        }
       case "price", "product":
         return courses.apply(a, op, f);
-      case "schedule", "shift", "substitute", "watch", "unwatch", "block", "unblock",
+      case "request", "withdraw", "review", "hide", "publish",
+          "schedule", "shift", "substitute", "watch", "unwatch", "block", "unblock",
           "reschedule", "move", "leave", "makeup", "cancelMakeup":
         return booking.apply(a, op, f);
       case "order", "simulate", "settle", "pay", "offline", "approveOffline", "rejectOffline",
@@ -156,7 +117,7 @@ public class Commands {
       case "checkin", "finish", "absent", "standard", "assign", "submitTask", "commentTask",
           "checkinAll", "finishAll", "record", "deletePhoto":
         return teaching.apply(a, op, f);
-      case "review", "hide", "publish", "seen", "announce", "ticket", "reply", "assignTicket",
+      case "seen", "announce", "ticket", "reply", "assignTicket",
           "closeTicket", "retryJob", "retryEvent":
         return operations.apply(a, op, f);
       case "reverseExpense", "expense", "adjust", "bill", "confirmBill", "payBill":

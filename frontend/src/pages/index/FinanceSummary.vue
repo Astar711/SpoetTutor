@@ -12,16 +12,23 @@ const metrics = computed(() => {
     ["净收款", s ? yuan(s.totals.net) : "—"],
     ["日常支出", s ? yuan(s.totals.costs) : "—"],
     ["待退审核", s ? s.totals.pending : "—"],
-    ["对账差异", s ? s.orderDifferences + s.channelDifferences : "—"],
+    [
+      "对账差异",
+      s?.channelDifferences == null
+        ? "待核对"
+        : s.orderDifferences + s.channelDifferences,
+    ],
   ];
 });
 let generation = 0;
-async function reload() {
+async function reload(full = false) {
   const token = ++generation;
   error.value = "";
-  summary.value = null;
+  if (full !== true) summary.value = null;
   try {
-    const data = await request("finance/summary");
+    const data = await request(
+      full === true ? "finance/summary" : "finance/overview",
+    );
     if (token === generation) summary.value = data;
   } catch (e) {
     if (token !== generation) return;
@@ -41,6 +48,9 @@ defineExpose({ reload });
         >{{ metric[1] }}</view
       >
     </view>
+    <button v-if="summary" class="light" @click="reload(true)">
+      核对全部流水
+    </button>
     <view class="sub" v-if="showLiability && summary">
       未消费权益 {{ yuan(summary.liability.outstanding) }}　可用
       {{ summary.liability.available }} 次 · 冻结

@@ -1,0 +1,13 @@
+hikaricp_connections_acquire_seconds_count{pool="HikariPool-1"} 2478
+hikaricp_connections_acquire_seconds_sum{pool="HikariPool-1"} 0.247033
+hikaricp_connections_acquire_seconds_max{pool="HikariPool-1"} 0.0091282
+hikaricp_connections_max{pool="HikariPool-1"} 12.0
+hikaricp_connections_timeout_total{pool="HikariPool-1"} 0.0
+hikaricp_connections_usage_seconds_count{pool="HikariPool-1"} 2478
+hikaricp_connections_usage_seconds_sum{pool="HikariPool-1"} 30.957
+hikaricp_connections_usage_seconds_max{pool="HikariPool-1"} 0.559
+jvm_gc_pause_seconds_count{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation"} 58
+jvm_gc_pause_seconds_sum{action="end of minor GC",cause="G1 Evacuation Pause",gc="G1 Young Generation"} 0.15
+jvm_gc_pause_seconds_count{action="end of minor GC",cause="G1 Humongous Allocation",gc="G1 Young Generation"} 1
+jvm_gc_pause_seconds_sum{action="end of minor GC",cause="G1 Humongous Allocation",gc="G1 Young Generation"} 0.003
+process_cpu_time_ns_total 6.009375E10

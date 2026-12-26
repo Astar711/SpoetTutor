@@ -44,6 +44,10 @@ spring:
       max-request-size: 3MB
 management:
   metrics:
+    web:
+      server:
+        # Bound cardinality while allowing the typed routes, legacy API and actuator.
+        max-uri-tags: 160
     distribution:
       percentiles-histogram:
         http.server.requests: true

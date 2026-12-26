@@ -22,7 +22,14 @@ public record DirectoryFilter(Long cursor, int limit, String q) {
       sql += " and " + id + "<?";
       args.add(cursor);
     }
-    if (!q.isEmpty()) {
+    if (q.matches("#[1-9][0-9]{0,18}")) {
+      try {
+        args.add(Long.parseLong(q.substring(1)));
+      } catch (NumberFormatException e) {
+        throw new Fault(400, "编号超出范围");
+      }
+      sql += " and " + id + "=?";
+    } else if (!q.isEmpty()) {
       sql += " and locate(?, " + search + ")>0";
       args.add(q);
     }

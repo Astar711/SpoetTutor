@@ -30,9 +30,11 @@ public class Access {
   SecurityFilterChain chain(
       HttpSecurity http,
       Accounts accounts,
+      org.springframework.core.env.Environment environment,
       @org.springframework.beans.factory.annotation.Value("${sport.metrics.token:}")
           String metricsToken)
       throws Exception {
+    boolean production = environment.matchesProfiles("prod");
     return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .csrf(c -> c.disable())
         .logout(l -> l.disable())
@@ -86,6 +88,12 @@ public class Access {
                 res.setHeader("X-Trace-Id", trace);
                 try {
                   if (req.getServletPath().startsWith("/api/")) {
+                    res.setHeader("Cache-Control", "no-store");
+                    res.setHeader("Referrer-Policy", "no-referrer");
+                    if (production && !req.isSecure()) {
+                      fail(res, 403);
+                      return;
+                    }
                     // A custom header requires a cross-origin preflight. No CORS origins are
                     // granted.
                     if (!req.getMethod().equals("GET") && !"1".equals(req.getHeader("X-Sport"))) {
@@ -97,7 +105,6 @@ public class Access {
                       fail(res, 413);
                       return;
                     }
-                    res.setHeader("Cache-Control", "no-store");
                     if (req.getContentLengthLong() < 0
                         && req.getMethod().equals("POST")
                         && !req.getServletPath().matches("/api/v1/photos/[0-9]+")) {
@@ -144,11 +151,15 @@ public class Access {
                             }
                           };
                     }
-                    boolean cookie = req.getHeader("Authorization") == null;
-                    String token =
-                        cookie
-                            ? cookieToken(req)
-                            : req.getHeader("Authorization").replaceFirst("^Bearer ", "");
+                    var credentials = req.getHeaders("Authorization");
+                    boolean cookie = !credentials.hasMoreElements();
+                    String authorization = cookie ? null : credentials.nextElement();
+                    if (!cookie && (credentials.hasMoreElements() || !authorization.startsWith("Bearer ")
+                        || authorization.length() != 79)) {
+                      fail(res, 401);
+                      return;
+                    }
+                    String token = cookie ? cookieToken(req) : authorization.substring(7);
                     boolean login = req.getRequestURI().matches("/api/v1/(login|register)");
                     try {
                       Actor actor = login ? null : accounts.resolve(token, cookie);

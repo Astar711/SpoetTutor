@@ -48,7 +48,7 @@ public class TeachingReadService implements TeachingQueries {
   // must never be recoverable from a delta, even when only one record is requested.
   private Page<Growth> growth(Actor actor, Filter f, Kind kind, Long id) {
     String select = """
-        select t.id,t.child,c.name student,t.author,a.name writer,t.kind,t.title,t.body,t.result,
+        select %s t.id,t.child,c.name student,t.author,a.name writer,t.kind,t.title,t.body,t.result,
                t.unit,t.standard_id,t.points,t.created_at,
                case when (%s) and t.photo is not null then 1 else 0 end has_photo,
                s.region,s.season,s.direction,s.target,
@@ -63,7 +63,11 @@ public class TeachingReadService implements TeachingQueries {
         left join teaching_standard s on s.id=t.standard_id
         %s
         where (%s)
-        """.formatted(actor.is("STUDENT") ? visible(actor, "t", true) : actor.can("photoRead"),
+        """.formatted(
+            // Keep primary-key order and stop after the requested number of visible records.
+            actor.is("ADMIN") && id == null && f.child() == null && (f.q() == null || f.q().isBlank())
+                ? "/*+ JOIN_PREFIX(t) NO_BNL() */" : "",
+            actor.is("STUDENT") ? visible(actor, "t", true) : actor.can("photoRead"),
             actor.is("STUDENT") ? visible(actor, "p", false) : "true",
             guardians(actor), visible(actor, "t", false));
     var query = new Query(select).filters(f, id, kind == null ? null : kind.name(), "t.kind");

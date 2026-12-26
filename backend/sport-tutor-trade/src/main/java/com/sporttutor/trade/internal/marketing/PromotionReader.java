@@ -36,6 +36,16 @@ record PromotionReader(Store db) {
     };
   }
 
+  DirectoryFilter.Page choices(Actor a, View view, long product, Long campus, DirectoryFilter filter) {
+    var q = query(a, view);
+    if (view == View.OFFERS)
+      return filter.read(db, q.sql() + " and o.product=?", q.id(), q.name(), product);
+    return filter.read(db, q.sql() + """
+         and c.state='READY' and g.expires>now()
+         and (g.product is null or g.product=?) and (g.campus is null or g.campus=?)
+        """, q.id(), q.name(), a.uid(), product, campus);
+  }
+
   DirectoryFilter.Page list(Actor a, View view, DirectoryFilter filter) {
     var query = query(a, view);
     return filter.read(db, query.sql(), query.id(), query.name(), query.args());
@@ -46,7 +56,9 @@ record PromotionReader(Store db) {
     for (View view : View.values()) {
       if (!details && view == View.CAMPAIGNS) continue;
       var q = query(a, view);
-      data.put(view.name().toLowerCase(Locale.ROOT), db.rows(q.sql() + " order by " + q.id()
+      String eligibility = !details && view == View.COUPONS
+          ? " and c.state='READY' and g.expires>now()" : "";
+      data.put(view.name().toLowerCase(Locale.ROOT), db.rows(q.sql() + eligibility + " order by " + q.id()
           + " desc" + (view == View.CAMPAIGNS ? "" : " limit 300"), q.args()));
     }
     return data;

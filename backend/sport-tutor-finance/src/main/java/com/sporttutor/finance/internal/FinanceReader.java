@@ -114,6 +114,15 @@ public class FinanceReader implements FinanceQueries {
       };
       query.and("locate(?," + field + ")>0", f.q().strip());
     }
+    if (view == DIFFERENCES) {
+      if (f.cursor() != null) {
+        var parts = f.cursor().split("_", -1);
+        valid(parts.length == 2 && parts[1].matches("[01]"), "差异游标无效");
+        long key = cursor(parts[0]);
+        query.and("(t.id<? or (t.id=? and t.origin<?))", key, key, Integer.parseInt(parts[1]));
+      }
+      return query.fetch(f.limit(), "t.id desc,t.origin desc", x -> x.s("id") + "_" + x.s("origin"));
+    }
     if (view == MONTHS || view == EARNED) {
       boolean campus = view == EARNED;
       if (f.cursor() != null) {
@@ -170,6 +179,12 @@ public class FinanceReader implements FinanceQueries {
   }
 
   @Override
+  public Overview overview(Actor actor) {
+    finance(actor);
+    return new Overview(reports.totals(), reports.liability());
+  }
+
+  @Override
   public Summary summary(Actor actor) {
     finance(actor);
     return reports.summary();
@@ -215,12 +230,16 @@ public class FinanceReader implements FinanceQueries {
     String sql = payroll
         ? "select id,coach,period,base,total,state from finance_bill"
         : "select id,reference_id,channel,amount,created_at from trade_cash";
-    return db.rows(sql + " where id<? order by id desc limit 5000", before);
+    return db.rows(sql + " where id<? order by id desc limit 5001", before);
   }
 
   private static long cursor(String value) {
     valid(value.matches("[1-9][0-9]{0,18}"), "游标无效");
-    return Long.parseLong(value);
+    try {
+      return Long.parseLong(value);
+    } catch (NumberFormatException e) {
+      throw new Fault(400, "游标无效");
+    }
   }
 
   private final class Query {

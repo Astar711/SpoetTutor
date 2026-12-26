@@ -302,7 +302,11 @@ defineExpose({ reload });
       <view
         class="card"
         v-for="item in entries"
-        :key="item.row.id || item.row.period + '-' + item.row.campus"
+        :key="
+          view === 'differences'
+            ? item.row.origin + '-' + item.row.id
+            : item.row.id || item.row.period + '-' + item.row.campus
+        "
       >
         <view class="line"
           ><text class="badge">{{ item.label }}</text

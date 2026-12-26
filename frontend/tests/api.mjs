@@ -1551,6 +1551,12 @@ test("delegated administration has no account management, grants or private cont
       !data.entries &&
       !data.orders,
   );
+  await call("operations/audit", null, limited, 403);
+  await call("workspace?section=ACCOUNT", null, limited, 403);
+  const monitor = await call("workspace?section=MONITOR", null, limited);
+  assert.ok(!monitor.keyHistory && !monitor.alerts);
+  for (const row of (await call("operations/alerts", null, limited)).items)
+    assert.ok(!("note" in row));
   await call("emergency", { id: a.child, reason: "EMERGENCY" }, limited, 403);
   for (const op of [
     "account",
@@ -1933,7 +1939,13 @@ test("refund monitor opens one alert, acknowledges once and recovers", async () 
     await waitFor(false);
     await change(1);
     const id = await waitFor(true);
-    await cmd(admin, "acknowledge", { id, reason: "跟进中" });
+    const alerts = await call("operations/alerts?q=refund_age", null, admin);
+    assert.ok(alerts.items.some((x) => x.id === id && x.state === "OPEN"));
+    await call(
+      "operations/alerts/" + id + "/acknowledge",
+      { reason: "跟进中" },
+      admin,
+    );
     await cmd(admin, "acknowledge", { id, reason: "重复" }, 409);
     await new Promise((resolve) => setTimeout(resolve, 11000));
     assert.equal((await signal()).active_alert, id);
@@ -3089,4 +3101,245 @@ test("V26 scoped support history, stale replies, closure and notice receipts", a
   await call("support/notices/" + notice.id + "/seen", {}, a.auth);
   assert.ok(+(await notices(a.auth)).seen);
   assert.ok(!+(await notices(b.auth)).seen);
+});
+
+test("V27 a renewed invitation cannot be accepted through a stale page", async () => {
+  const child = (
+    await call(
+      "families/children",
+      { name: "隐私", age: 12, goal: "跳远", contact: "私密" },
+      a.auth,
+    )
+  ).id;
+  const url = "families/children/" + child;
+  const invitation = { login: "other" + run, scope: "SUMMARY" };
+  const grant = (await call(url + "/invitations", invitation, a.auth)).id;
+  const path = "families/grants/" + grant;
+  const current = async () =>
+    (await view(b.auth)).guardians.find((g) => g.id === grant);
+  const stale = (await current()).revision;
+  await call(path + "/revoke", { revision: stale }, a.auth);
+  assert.equal(
+    (await call(url + "/invitations", { ...invitation, scope: "ALL" }, a.auth))
+      .id,
+    grant,
+  );
+  await call(path + "/accept", { revision: stale }, b.auth, 409);
+  assert.equal((await current()).state, "INVITED");
+  await call(
+    path + "/accept",
+    { revision: (await current()).revision },
+    b.auth,
+  );
+  await call(
+    url + "/media",
+    { revision: 0, blocked: 1, confirm: "隐私" },
+    a.auth,
+  );
+  await call(url + "/media", { revision: 0, blocked: 0 }, a.auth, 409);
+  await call(
+    path + "/revoke",
+    { revision: (await current()).revision },
+    a.auth,
+  );
+  assert.ok(!(await view(b.auth)).shared.some((c) => c.id === child));
+});
+
+test("V29 page context is scoped and excludes unrelated collections", async () => {
+  const workspace = (auth, section, status) =>
+    call("workspace?section=" + section, null, auth, status);
+  const boot = await workspace(admin, "SESSION");
+  assert.deepEqual(Object.keys(boot).sort(), ["me", "simulation", "status"]);
+  await workspace(a.auth, "MONITOR", 403);
+  await workspace(coach, "POLICIES", 403);
+  await workspace(finance, "ROSTER", 403);
+  await workspace(admin, "UNKNOWN", 400);
+  const enrollment = await workspace(a.auth, "ENROLLMENT");
+  assert.ok(enrollment.children.some((x) => x.id === a.child));
+  assert.equal(
+    enrollment.children.some((x) => x.id === b.child),
+    false,
+  );
+  for (const x of enrollment.children)
+    assert.deepEqual(Object.keys(x).sort(), ["goal", "id", "name", "parent"]);
+  for (const key of [
+    "contacts",
+    "shared",
+    "guardians",
+    "orders",
+    "consents",
+    "audit",
+    "tickets",
+  ])
+    assert.equal(key in enrollment, false);
+  const policy = await workspace(admin, "POLICIES");
+  assert.ok(policy.catalog);
+  assert.equal("accounts" in policy, false);
+  const account = await workspace(admin, "ACCOUNT");
+  assert.ok(account.accounts.length);
+  assert.equal("policyLog" in account, false);
+});
+
+test("V30 operations pagination, least privilege and optimistic retry contract", async () => {
+  for (const view of ["outbox", "incidents", "audit", "alerts"]) {
+    const path = "operations/" + view;
+    await call(path, null, finance, 403);
+    await call(path, null, a.auth, 403);
+    await call(path + "?limit=51", null, admin, 400);
+    const page = await call(path + "?limit=2", null, admin);
+    assert.ok(page.items.length <= 2);
+    for (const row of page.items) {
+      assert.ok(!("body" in row) && !("lease" in row) && !("recipient" in row));
+    }
+    if (view === "audit") {
+      assert.ok(page.next);
+      const more = await call(
+        path + "?cursor=" + page.next + "&limit=2",
+        null,
+        admin,
+      );
+      assert.ok(
+        more.items.length &&
+          more.items.every((x) => BigInt(x.id) < BigInt(page.next)),
+      );
+    }
+  }
+  const dashboard = await call("workspace?section=MONITOR", null, admin);
+  assert.equal(dashboard.signals.length, 6);
+  assert.ok(!dashboard.alerts && !dashboard.outbox && !dashboard.audit);
+  for (const view of ["incidents", "outbox"]) {
+    const route = "operations/" + view + "/999999999999/retry";
+    await call(route, { reason: "无版本" }, admin, 400);
+    await call(route, { reason: "无记录", revision: 1 }, admin, 409);
+    await call(route, { reason: "不允许", revision: 1 }, coach, 403);
+  }
+});
+
+test("V31 scoped paging, fixed projections and order candidates", async () => {
+  const family = await login("parent", "STUDENT");
+  for (const path of [
+    "workspace/roster",
+    "workspace/parents",
+    "workspace/pending",
+    "workspace/closures",
+  ])
+    await call(path, null, family, 403);
+  await call("workspace/roster?cursor=-1", null, admin, 400);
+  await call("workspace/requests?limit=51", null, admin, 400);
+  const compact = await call(
+    "workspace?section=ENROLLMENT&paged=true",
+    null,
+    family,
+  );
+  assert.ok(!compact.products && !compact.venues);
+  await call("promotions/choices/offers?product=1", null, admin, 403);
+  const choices = await call(
+    "promotions/choices/coupons?product=1",
+    null,
+    family,
+  );
+  assert.ok(
+    choices.items.every(
+      (x) => x.owner === compact.me.id && x.state === "READY",
+    ),
+  );
+  const packs = await call("courses/packs?limit=1", null, family);
+  assert.ok(packs.items.every((x) => x.kind === "PACK" && +x.active));
+});
+
+test("V32 statement inputs are scoped and comparison never posts money", async () => {
+  const path = "finance/statements/mock/compare";
+  const payment = { reference: "PAY-77", orderId: 77, amount: 30 };
+  const refund = { reference: "REF-82", orderId: 77, amount: -30 };
+  const body = {
+    from: "2001-01-01T00:00:00",
+    until: "2001-01-02T00:00:00",
+    entries: [payment, refund],
+  };
+  await call(path, body, coach, 403);
+  await call(path, { ...body, entries: [payment, payment] }, finance, 400);
+  await call(
+    path,
+    { ...body, entries: [{ ...refund, amount: 1 }] },
+    finance,
+    400,
+  );
+  await call(path, { ...body, until: "2001-01-02T00:00:01" }, finance, 400);
+  const a = await call(path, body, finance);
+  const b = await call(path, body, finance);
+  assert.equal(a.recorded, 0);
+  assert.deepEqual(
+    a.differences.map((row) => row.reason),
+    ["CHANNEL_ONLY", "CHANNEL_ONLY"],
+  );
+  assert.deepEqual(a, b);
+  await call("finance/differences?cursor=1_2", null, finance, 400);
+});
+
+test("V33 explicit bearer scheme, privacy headers and root-only retention preview", async () => {
+  const headers = { ...coach, Authorization: coach.Authorization.slice(7) };
+  await call("workspace", null, headers, 401);
+  await call("operations/retention", null, finance, 403);
+  const retention = await call("operations/retention", null, admin);
+  assert.equal(retention.enabled, false);
+  assert.ok(retention.nextBatch <= 100);
+  const result = await fetch(root + "workspace", { headers: coach });
+  assert.equal(result.headers.get("referrer-policy"), "no-referrer");
+  assert.ok(result.headers.get("cache-control").includes("no-store"));
+});
+
+test("V34 shared catalog fill, committed reprice and bounded contention for one seat", async () => {
+  const p = await product({ name: "并发课" + run });
+  async function crowd(expected) {
+    const statuses = await Promise.all(
+      Array.from({ length: 16 }, async () => {
+        const r = await fetch(root + "catalog");
+        assert.equal(r.status, 200);
+        const row = (await r.json()).find((x) => x.id === p);
+        assert.equal(row.price, expected);
+        assert.ok(!("occupied" in row));
+        return r.status;
+      }),
+    );
+    assert.equal(statuses.length, 16);
+  }
+  await crowd(150);
+  await cmd(admin, "price", {
+    id: p,
+    before: 150,
+    price: 175,
+    reason: "并发改价",
+  });
+  await crowd(175);
+  const s = await slot(p, 139);
+  const raced = await Promise.all(
+    Array.from({ length: 12 }, (_, i) =>
+      order(i % 2 ? a : b, p, s, { expected: 175 }, [200, 409]),
+    ),
+  );
+  assert.equal(raced.filter((x) => x.status === 200).length, 1);
+  const winner = raced.findIndex((x) => x.id);
+  await cmd(winner % 2 ? a.auth : b.auth, "cancel", { id: raced[winner].id });
+  const light = await call("finance/overview", null, finance);
+  const full = await call("finance/summary", null, finance);
+  assert.deepEqual(light.totals, full.totals);
+  assert.deepEqual(light.liability, full.liability);
+  assert.ok(!("channelDifferences" in light));
+});
+
+test("V35 occupied, stale and empty slot closure, replay and visibility", async () => {
+  const p = await product({});
+  const s = await slot(p, 138);
+  const path = "booking/slots/" + s + "/stop";
+  const data = { starts: start(138), reason: "气象预警" };
+  await call(path, data, coach, 403);
+  await call(path, { ...data, starts: start(137) }, admin, 409);
+  const hold = await order(a, p, s);
+  await call(path, data, admin, 409);
+  await cmd(a.auth, "cancel", { id: hold.id });
+  const key = randomUUID();
+  await call(path, data, admin, 200, key);
+  await call(path, data, admin, 200, key);
+  await call(path, data, admin, 409);
+  await order(b, p, s, {}, 409);
 });

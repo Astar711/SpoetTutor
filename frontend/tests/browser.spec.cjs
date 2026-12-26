@@ -94,6 +94,11 @@ test("财务对账与登录失败分支", async ({ page }) => {
   await login(page, "财务", "finance");
   await expect(page.locator(".content")).toContainText("对账差异");
   await expect(page.locator(".nav")).not.toContainText("学员");
+  await expect(page.locator(".metrics")).toContainText("待核对");
+  const checked = page.waitForResponse("**/finance/summary");
+  await click(page, "核对全部流水");
+  expect((await checked).ok()).toBeTruthy();
+  await expect(page.locator(".metrics")).not.toContainText("待核对");
 });
 
 test("连续改填账号密码后立即提交，财务身份用最后一组值", async ({ page }) => {
@@ -832,4 +837,73 @@ test("V22–V26 资源状态、产品调价、营销与账号查询、工单历�
   await card.getByText("关闭工单").click();
   await click(page, "确认");
   await expect(card).toContainText("已关闭");
+});
+
+test("V29 快速切页丢弃过期响应，首页不加载旧聚合接口", async ({ page }) => {
+  test.setTimeout(110000);
+  const reads = [];
+  page.on("request", (request) => reads.push(request.url()));
+  await login(page, "平台管理", "admin", true);
+  const first = page.waitForRequest("**/workspace?section=ROSTER&paged=true");
+  let resume;
+  const gate = new Promise((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/workspace?section=ROSTER&paged=true", async (route) => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response });
+  });
+  await click(page, "学员");
+  await first;
+  await click(page, "订单");
+  await expect(page.locator(".headline")).toHaveText("订单");
+  const finished = page.waitForResponse("**/workspace?section=ROSTER&paged=true");
+  resume();
+  await finished;
+  await click(page, "退款");
+  await expect(page.locator(".headline")).toHaveText("退款");
+  expect(reads.some((url) => url.includes("/dashboard"))).toBeFalsy();
+  expect(reads.some((url) => url.includes("section=POLICIES"))).toBeFalsy();
+});
+
+test("V30 监控、投递与审计各自分页", async ({ page }) => {
+  test.setTimeout(110000);
+  await login(page, "平台管理", "admin", true);
+  await click(page, "监控");
+  await expect(page.locator(".directory")).toContainText("未投递消息数");
+  await click(page, "投递");
+  await click(page, "待发消息");
+  await expect(page.locator(".headline")).toHaveText("投递");
+  await click(page, "审计");
+  const cards = page.locator(".directory .card");
+  await expect(cards).toHaveCount(20);
+  await click(page, "加载更多");
+  await expect(cards).toHaveCount(40);
+  await expect(page.locator(".error")).toHaveCount(0);
+});
+
+test("V29 列表刷新期间保留最后一次导航点击", async ({ page }) => {
+  test.setTimeout(110000);
+  await login(page, "平台管理", "admin", true);
+  await click(page, "订单");
+  const board = page.locator(".order-board");
+  await expect(board.locator(".card").first()).toBeVisible();
+  let release;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const started = page.waitForRequest("**/orders?*");
+  await page.route("**/orders?*", async (route) => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response });
+  });
+  await click(page, "刷新");
+  await started;
+  await click(page, "场地");
+  await click(page, "课表");
+  release();
+  await expect(page.locator(".headline")).toHaveText("课表");
+  await expect(page.locator(".booking-board")).toBeVisible();
 });

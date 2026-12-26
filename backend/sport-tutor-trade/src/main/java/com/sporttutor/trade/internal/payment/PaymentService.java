@@ -3,6 +3,7 @@ package com.sporttutor.trade.internal.payment;
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
+import com.sporttutor.booking.api.ReservationLifecycle;
 import com.sporttutor.trade.internal.passbook.PassLedger;
 import java.math.*;
 import java.time.*;
@@ -14,11 +15,16 @@ import com.sporttutor.trade.internal.order.domain.OrderState;
 @Service
 public class PaymentService {
   private final Store db;
+  private final SettlementChannel channel;
+  private final ReservationLifecycle reservations;
   private final PassLedger passes;
   private final OrderLifecycle orders;
 
-  public PaymentService(Store db, OrderLifecycle orders, PassLedger passes) {
+  public PaymentService(Store db, ReservationLifecycle reservations, OrderLifecycle orders, PassLedger passes,
+      SettlementChannel channel) {
+    this.channel = channel;
     this.db = db;
+    this.reservations = reservations;
     this.passes = passes;
     this.orders = orders;
   }
@@ -109,19 +115,7 @@ public class PaymentService {
     check(
         o.s("state").equals("PENDING") && o.time("expires").isAfter(LocalDateTime.now()), "订单不可付款");
     String scenario = f.choice("scenario", "DELAY", "LOST", "FAIL", "CANCEL", "MISMATCH");
-    boolean charged = !Set.of("FAIL", "CANCEL").contains(scenario);
-    String ref = charged ? "PAY-" + o.id() : "ATTEMPT-" + UUID.randomUUID();
-    return db.add(
-        "insert into trade_mock_channel(order_id,reference_id,amount,scenario,state,due)"
-            + " values(?,?,?,?,?,timestampadd(second,?,now()))",
-        o.id(),
-        ref,
-        !charged
-            ? BigDecimal.ZERO
-            : scenario.equals("MISMATCH") ? o.dec("total").add(BigDecimal.ONE) : o.dec("total"),
-        scenario,
-        charged ? "CAPTURED" : scenario,
-        scenario.equals("LOST") ? 15 : 4);
+    return channel.capture(o.id(), o.dec("total"), scenario);
   }
 
   public void settle(long receipt, Actor operator, Fields f) {
@@ -136,9 +130,10 @@ public class PaymentService {
       return;
     }
     check(ch.s("state").equals("CAPTURED"), "该记录无扣款");
-    if (o.dec("total").compareTo(ch.dec("amount")) != 0) {
+    if (!("PAY-" + o.id()).equals(ch.s("reference_id"))
+        || o.dec("total").compareTo(ch.dec("amount")) != 0) {
       db.run("update trade_mock_channel set state='EXCEPTION' where id=?", receipt);
-      db.notifyUser(o.id("buyer"), "模拟渠道金额异常，正在核查");
+      db.notifyUser(o.id("buyer"), "模拟渠道凭证异常，正在核查");
     } else if (!o.s("state").equals("PENDING") || !o.time("expires").isAfter(LocalDateTime.now())) {
       reverse(ch, o, "已关单、超时或其他渠道已处理");
     } else {
@@ -160,13 +155,7 @@ public class PaymentService {
   }
 
   public void paid(Fields o, String channel) {
-    if (channel.equals("MOCK"))
-      db.run(
-          "insert into trade_mock_channel(order_id,reference_id,amount,scenario,state,due)"
-              + " values(?,?,?,'INSTANT','POSTED',now())",
-          o.id(),
-          "PAY-" + o.id(),
-          o.dec("total"));
+    if (channel.equals("MOCK")) this.channel.post(o.id(), "PAY-" + o.id(), o.dec("total"), "INSTANT");
     if (channel.equals("MOCK_ASYNC")) channel = "MOCK";
     long id = o.id();
     orders.transition(o, OrderState.PAID);
@@ -181,8 +170,8 @@ public class PaymentService {
     if (p.s("kind").equals("PACK")) {
       passes.issue(o, p);
     } else if (p.s("kind").equals("GROUP")) {
-      orders.joinGroup(id);
-    } else db.run("update booking_entry set state='BOOKED' where order_id=?", id);
+      reservations.joinGroup(id);
+    } else reservations.confirm(id);
     db.notifyUser(o.id("buyer"), o.s("title") + " · 已确认收款，请在课表或课时卡中查看");
   }
 

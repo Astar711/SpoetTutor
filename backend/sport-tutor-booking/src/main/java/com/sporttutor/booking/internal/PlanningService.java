@@ -172,6 +172,30 @@ public class PlanningService {
         f.text("reason", 140));
   }
 
+  /** Cancelling a slot cannot implicitly authorize a refund or discard a pending seat. */
+  public long stop(Actor actor, Fields input) {
+    allow(actor.root());
+    long id = input.id();
+    var slot = db.one("""
+        select s.starts,s.status,s.request_id,p.kind from booking_slot s join course_product p on p.id=s.product
+        where s.id=? for update
+        """, id);
+    check(slot.s("kind").equals("SINGLE") && slot.get("request_id") == null
+        && slot.s("status").equals("OPEN") && slot.time("starts").equals(input.time("starts"))
+        && slot.time("starts").isAfter(LocalDateTime.now()), "仅可停开未变更的未来公开私教课");
+    check(db.count("select count(*) from booking_entry where slot=? and state<>'CANCEL'", id) == 0,
+        "请先完成改期、取消占位或退款复核");
+    String reason = input.text("reason", 120);
+    db.run("""
+        insert into ops_event(recipient,body) select distinct owner,? from booking_watch
+        where slot=? and state in ('WAIT','OFFER')
+        """, "课次 " + id + " 已停开，候补已取消 · " + reason, id);
+    db.run("update booking_watch set state='CANCEL' where slot=? and state in ('WAIT','OFFER')", id);
+    check(db.run("update booking_slot set status='VOID' where id=? and status='OPEN'", id) == 1,
+        "课程状态已变化");
+    return id;
+  }
+
   public long reschedule(Actor a, Fields f) {
     a.require("ADMIN", "CAMPUS");
     var s =

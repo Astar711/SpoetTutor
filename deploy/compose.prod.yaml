@@ -1,0 +1,32 @@
+name: sporttutor-prod
+services:
+  app:
+    image: ${SPORT_RELEASE_IMAGE:?Provide an immutable image digest}
+    user: "10001:10001"
+    init: true
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    tmpfs:
+      - /tmp:rw,nosuid,noexec,size=64m
+    mem_limit: 768m
+    stop_grace_period: 40s
+    ports:
+      - "127.0.0.1:${SPORT_APP_PORT:-18081}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/run/sport/
+      SERVER_SHUTDOWN: graceful
+    volumes:
+      - type: bind
+        source: ${SPORT_CONFIG_DIR:?Provide the release configuration directory}
+        target: /run/sport
+        read_only: true
+        bind:
+          create_host_path: false
+    logging:
+      driver: json-file
+      options:
+        max-size: 20m
+        max-file: "4"

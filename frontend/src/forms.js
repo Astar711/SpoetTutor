@@ -201,6 +201,11 @@ export function forms(d, op, v, row) {
     add("starts", "开始 " + time);
     add("ends", "结束 " + time);
     add("reason", "原因");
+  } else if (op === "correctAttendance") {
+    add("reason", "纠错依据，留存供复核");
+    if (v.expected === "ABSENT") add("feedback", "实际课堂反馈，不再扣课时");
+  } else if (op === "stopSlot") {
+    add("reason", "停课原因，将通知候补家庭");
   } else if (op === "reschedule") {
     add("starts", "新上课时间 " + time);
     add("reason", "改课原因，通知所有学员");
@@ -385,7 +390,7 @@ export function forms(d, op, v, row) {
         new Date(x.starts) <= new Date() &&
         new Date(x.ends) > new Date(),
     );
-    if (!v.pass_id && offers.length)
+    if (!v.pass_id && (offers.length || d.me.role === "STUDENT"))
       add("offer_id", "早鸟价", [
         option("", "按原价"),
         ...offers.map((o) =>

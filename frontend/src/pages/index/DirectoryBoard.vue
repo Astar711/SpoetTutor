@@ -63,7 +63,13 @@ onUnmounted(() => {
   clearTimeout(timer);
   generation++;
 });
-defineExpose({ reload });
+function showReviewed(id) {
+  if (props.tab !== "注销审核") return;
+  selected.value = 1;
+  search.value = "#" + id;
+  return reload();
+}
+defineExpose({ reload, showReviewed });
 </script>
 <template>
   <view class="directory">
@@ -81,10 +87,14 @@ defineExpose({ reload });
       class="search"
       v-model="search"
       maxlength="64"
-      placeholder="搜索当前分类"
+      :placeholder="tab === '监控' ? '搜索告警历史' : '搜索当前分类'"
     />
     <view class="grid">
-      <view class="card" v-for="item in entries" :key="item.row.id">
+      <view
+        class="card"
+        v-for="item in entries"
+        :key="item.row.id || item.row.metric || 'keyVersion'"
+      >
         <view class="line"
           ><text class="badge">{{ item.label }}</text
           ><text class="money">{{ item.amount }}</text></view

@@ -525,3 +525,62 @@ button:after {
 .card {
   overflow-wrap: anywhere;
 }
+
+/* Desktop navigation groups share the same permission-filtered tabs as mobile. */
+.navlabel {
+  color: #99b7b1;
+  padding: 16px 12px 6px;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.side .navitem {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.5;
+  background: transparent;
+  color: #d3e3df;
+}
+.side .navitem.current {
+  background: #d9fa70;
+  color: #113d36;
+  font-weight: 750;
+}
+.side .navitem:focus-visible {
+  outline: 2px solid white;
+}
+@media (min-width: 761px) {
+  .navgroup + .navgroup {
+    border-top: 1px solid #ffffff1c;
+    margin-top: 12px;
+  }
+  .side .navitem:not(.current):hover {
+    background: #1b4947;
+  }
+}
+@media (max-width: 760px) {
+  .navgroup {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .navlabel {
+    display: none;
+  }
+  .side .navitem {
+    white-space: nowrap;
+    width: auto;
+    min-height: 42px;
+    font-size: 14px;
+    padding: 10px 14px;
+  }
+  .nav {
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+  .content {
+    padding-bottom: calc(70px + env(safe-area-inset-bottom));
+  }
+}

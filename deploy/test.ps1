@@ -11,6 +11,6 @@ try {
     $delay = 61000 - ([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() % 60000)
     Write-Output "Waiting $delay ms for the next login quota window"
     Start-Sleep -Milliseconds $delay
-    npm.cmd test
+    if($env:OS -eq "Windows_NT"){ npm.cmd test } else { npm test }
     if ($LASTEXITCODE) {throw 'Browser checks failed'}
 } finally { Pop-Location }

@@ -1,34 +1,35 @@
-package com.sporttutor.ops;
+package com.sporttutor.member.internal;
+
+import com.sporttutor.member.api.RosterImport;
 
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.core.*;
 import java.util.*;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.*;
+import org.springframework.stereotype.Service;
 
-@RestController
-public class RosterImport {
+@Service
+public class RosterService implements RosterImport {
   private final Store db;
   private final com.sporttutor.member.Accounts accounts;
 
-  public RosterImport(Store db, com.sporttutor.member.Accounts accounts) {
+  public RosterService(Store db, com.sporttutor.member.Accounts accounts) {
     this.db = db;
     this.accounts = accounts;
   }
 
-  public record Row(int line, String name, String status) {}
 
   private record Candidate(long parent, String name, int age, String goal) {}
 
-  @PostMapping("/api/v1/roster-preview")
+  @Transactional(readOnly = true)
   public List<Row> preview(
-      @AuthenticationPrincipal Actor actor, @RequestBody Map<String, Object> body) {
+      Actor actor, Fields fields) {
     actor.require("ADMIN");
     actor.demand("importRoster");
     accounts.limit("roster:" + actor.uid(), 10);
     var results = new ArrayList<Row>();
-    validate(new Fields(body), false, results);
+    validate(fields, false, results);
     return results;
   }
 
@@ -73,6 +74,7 @@ public class RosterImport {
     return ready;
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
   public long apply(Actor actor, Fields f) {
     actor.require("ADMIN");
     actor.demand("importRoster");

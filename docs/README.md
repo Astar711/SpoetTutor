@@ -4,7 +4,13 @@
 
 第一次运行可从[本地开发与测试](./operations/本地开发与测试.md)开始。判断一项功能是否已经可用，先看[交付与验证](./project/交付与验证.md)和[业务与技术差距核对](./project/业务与技术差距核对.md)。设计文档中包含尚未实施的功能。
 
-[V26 版本归档与复验](./verification/V26验证.md) · [资源到运营的技术复盘](./learning/体育家教技术学习笔记.md#module22) · [面试 151～163](./learning/技术讨论与模拟面试.md#interview22)
+## 版本与复验
+
+| 版本 | 验收与交付 | 学习材料 |
+| --- | --- | --- |
+| [v37.0.0](https://github.com/Astar711/SpoetTutor/tree/v37.0.0) | [数据库与性能审查](./verification/V30数据库与性能专项审查.md) → [V31～V37 复验](./verification/V31至V37验证.md) → [发布与恢复](./operations/V37发布与恢复.md) | [技术笔记 59～66](./learning/体育家教技术学习笔记.md#db-audit30) · [面试 176～203](./learning/技术讨论与模拟面试.md#interview-db-audit30) |
+| V27～V30 | [家庭授权、模块边界、页面加载与任务接管](./verification/V30验证.md) | [家庭与工作区](./learning/体育家教技术学习笔记.md#module27) · [多实例任务](./learning/体育家教技术学习笔记.md#module30) · [面试 164～175](./learning/技术讨论与模拟面试.md#interview27) |
+| [v26.0.0](https://github.com/Astar711/SpoetTutor/tree/v26.0.0) | [V22～V26 版本归档与复验](./verification/V26验证.md) | [资源到运营](./learning/体育家教技术学习笔记.md#module22) · [面试 151～163](./learning/技术讨论与模拟面试.md#interview22) |
 
 ## 业务设计
 

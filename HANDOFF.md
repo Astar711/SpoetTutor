@@ -2,9 +2,11 @@
 
 更新于 2026-12-27 · Windows / PowerShell
 
-**从这里接手**　V26 已归档。先读 [SPEC](./SPEC.md)、[TASKS](./TASKS.md) 末尾及[业务与技术差距核对](./docs/project/业务与技术差距核对.md)。后续按家庭与隐私、跨模块写入、前端与首页、后台作业与通知依次收尾。
+**从这里接手**　本次归档标签为 [v37.0.0](https://github.com/Astar711/SpoetTutor/tree/v37.0.0)，覆盖 V27～V37。上个归档为 [v26.0.0](https://github.com/Astar711/SpoetTutor/tree/v26.0.0)。最近一次迁移为 V35。先读 [SPEC](./SPEC.md)、[TASKS](./TASKS.md) 末尾及[业务与技术差距核对](./docs/project/业务与技术差距核对.md)。从 V26 升级需追加六个迁移，从 V30 升级需追加四个。停写、备份后再升级，所有身份需重新登录，禁止混用旧版会话。
 
-**仓库与本地文件**　主分支为 `main`，远端为 [Astar711/SpoetTutor](https://github.com/Astar711/SpoetTutor)。先执行 `git status -sb`。请保留本地 `deploy/.secrets/` 及其配套数据卷。日志在 `logs/`，历史 ZIP 和校验值在 `artifacts/releases/`，旧实验原始数据在 `artifacts/验证记录/`。这些文件仅在原开发机保留。新克隆请先构建，按[开发指南](./docs/operations/本地开发与测试.md)启动。专题材料见[文档索引](./docs/README.md)。
+**仓库与本地文件**　主分支为 `main`，远端为 [Astar711/SpoetTutor](https://github.com/Astar711/SpoetTutor)。先执行 `git status -sb`。请保留本地 `deploy/.secrets/` 及其配套数据卷。日志在 `logs/`，本机验证包 `SportTutor-V37-local.zip` 及同名 `.sha256` 校验文件在 `artifacts/releases/`，旧实验原始数据在 `artifacts/验证记录/`。这些文件仅在原开发机保留。新克隆请先构建，按[开发指南](./docs/operations/本地开发与测试.md)启动。专题材料见[文档索引](./docs/README.md)。
+
+**本轮交接**　[审查](./docs/verification/V30数据库与性能专项审查.md) → [优化复验](./docs/verification/V31至V37验证.md) → [发布步骤](./docs/operations/V37发布与恢复.md)。本次仅归档源码和文档。验收使用隔离卷，8080 开发实例及其数据库仍保留 V30 状态。下一步单独讨论 AI 模块设计。真实商户、真机和生产环境仍需单独验收。
 
 ## 业务和代码从哪里看
 
@@ -18,48 +20,36 @@
 | 课时卡与权益 | [PassBoard](./frontend/src/pages/index/PassBoard.vue)、[PassSelector](./frontend/src/pages/index/PassSelector.vue) → [HTTP 入口](./backend/sport-tutor-app/src/main/java/com/sporttutor/passes) → [交易公开接口](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/api)。余额和流水由 PassLedger 管理，教学调用 PassRedemption |
 | 教学履约与成长档案 | [TeachingBoard](./frontend/src/pages/index/TeachingBoard.vue) → [教学 HTTP 入口](./backend/sport-tutor-app/src/main/java/com/sporttutor/instruction) → [教学契约](./backend/sport-tutor-teaching/src/main/java/com/sporttutor/teaching/api)。批量出勤与核销同事务，上次测评按共享范围单独校验 |
 | 财务与薪酬 | [FinanceBoard](./frontend/src/pages/index/FinanceBoard.vue) → [财务 HTTP 入口](./backend/sport-tutor-app/src/main/java/com/sporttutor/accounting) → [财务契约](./backend/sport-tutor-finance/src/main/java/com/sporttutor/finance/api)。自动记账和月结由教练行锁协调，原订单锁保护分次退费提成 |
-| 其他写入与查询 | Java 21、Spring Boot 4.1.4、[八模块 Maven 单体](./backend/pom.xml)。从 app 的 Commands.java 看命令分派，从 Dashboard.java 看聚合查询。member 管账号与授权，resource 管资源，booking 管排课预约，trade 管交易，teaching 管教学 |
-| 事务和异步 | common 的 Store.java、app 的 ops/Delivery.java 与 ops/Work.java。MySQL 8.4 为业务事实来源，主要用参数化 JDBC，校区用 MyBatis-Plus，另有 Redis 和 RabbitMQ。数据库变更追加 [Flyway 迁移](./backend/sport-tutor-app/src/main/resources/db/migration)，当前到 V26 |
+| 家庭与隐私 | [会员契约](./backend/sport-tutor-member/src/main/java/com/sporttutor/member/api) 管理家庭和授权。[注销协调器](./backend/sport-tutor-app/src/main/java/com/sporttutor/ops/Closure.java) 按模块收集阻塞项并执行清理 |
+| 页面与运维 | [页面上下文](./frontend/src/useWorkspace.js) 与各列表独立加载。[运维控制器](./backend/sport-tutor-app/src/main/java/com/sporttutor/admin/OperationsController.java) 处理投递、告警和审计 |
+| 其他写入与查询 | Java 21、Spring Boot 4.1.4、[八模块 Maven 单体](./backend/pom.xml)。从 app 的 Commands.java 看命令分派，从 [Workspace.java](./backend/sport-tutor-app/src/main/java/com/sporttutor/Workspace.java) 看页面查询，Dashboard.java 保留旧聚合。member 管账号与授权，resource 管资源，booking 管排课预约，trade 管交易，teaching 管教学 |
+| 事务和异步 | common 的 Store.java、app 的 ops/Delivery.java、ops/Work.java 与 ops/JobRunner.java。MySQL 8.4 为业务事实来源，主要用参数化 JDBC，校区用 MyBatis-Plus，另有 Redis 和 RabbitMQ。数据库变更追加 [Flyway 迁移](./backend/sport-tutor-app/src/main/resources/db/migration)，当前到 V35 |
 
 ## 本机恢复与验收
 
-交接时开发服务 [8080 健康检查](http://127.0.0.1:8080/actuator/health) 返回 `UP`。新会话重新检查，已运行即可沿用。启动步骤、示例账号和环境依赖见 [README](./README.md)。需重建时先确认占用 JAR 的进程确属本项目，再停止对应实例。Windows 下运行中的 JAR 可能阻塞 clean。
+[8080 健康检查](http://127.0.0.1:8080/actuator/health)只反映可用性。使用前请核对实际运行的 JAR 与库版本。启动步骤、示例账号和环境依赖见 [README](./README.md)。需重建时先确认占用 JAR 的进程确属本项目，再停止对应实例。Windows 下运行中的 JAR 可能阻塞 clean。
 
 | 场景 | 在仓库根目录执行 |
 | --- | --- |
 | 源码改动后构建 | `.\deploy\build.ps1` 执行 npm ci、三端构建和 Maven clean verify，H5 随 JAR 交付 |
 | 开发服务未启动 | 确认 Docker Desktop 可用，运行 `.\deploy\start.ps1`，访问 [本地应用](http://127.0.0.1:8080/) |
-| 隔离回归 | 单独终端运行 `.\deploy\start.ps1 -QA`，等 [18080 健康检查](http://127.0.0.1:18080/actuator/health) 返回 UP，再开终端运行 `.\deploy\test.ps1`。需 Chrome，仅使用合成数据 |
+| V37 发布验证 | 在独立构建目录运行 `.\deploy\test-release.ps1`，需要 Chrome 和空闲的 18080。脚本自行创建及回收临时栈 |
+| 日常 QA | 单独终端运行 `.\deploy\start.ps1 -QA`，等 [18080 健康检查](http://127.0.0.1:18080/actuator/health) 返回 UP，再开终端运行 `.\deploy\test.ps1`。需 Chrome，仅使用合成数据 |
 
-[V26 验收](./docs/verification/V26验证.md)通过 Java 37、客户端 19、HTTP 53、Chrome 19。三端编译成功，开发库迁移至 V26。升级前需停止旧版写入实例。
+[V37 验收](./docs/verification/V31至V37验证.md)通过 Java 40、客户端 21、HTTP 61、Chrome 22 项，另核对了隔离恢复和重启。小程序完成编译，真机体验待验证。
 
-历史 [V20 验收](./docs/verification/V20验证.md)通过 Java 31、客户端 14、HTTP 47、Chrome 17。三端已编译。跨实例打卡、成长历史授权、整班中途失败回滚与缺勤用卡通过。当时已完成 V20 开发库迁移。独立实验使用 `.\deploy\test-teaching-scale.ps1`。
+开发机现有环境见 [V30 联合验收](./docs/verification/V30验证.md)。历史资料按版本查阅[文档导航](./docs/README.md)，各模块的复现实验和端口见[本地测试指南](./docs/operations/本地开发与测试.md)。不要用旧实例的结果替代 V37 验收。
 
-历史 [V19 验收](./docs/verification/V19验证.md)通过 Java 28、客户端 12、HTTP 46、浏览器 16。三端已编译，双实例课时竞争和课酬失败回滚通过。当时已完成 V19 开发库迁移。复跑万卡与故障实验使用 `.\deploy\test-pass-ledger.ps1`。
+## V37 性能结论
 
-历史 [V18 验收](./docs/verification/V18验证.md)通过 23 项 Java、10 项客户端、42 组接口和 15 个浏览器用例。双实例改期、候补递补、维护竞争与消息、缓存恢复通过。十万课次实验为本地单客户端，不能用来推算生产吞吐。复跑使用 `.\deploy\test-booking-scale.ps1`，不要在开发终端直接加载实验辅助脚本 lab.ps1。
+列表先校验范围再截页，学员与教学查询已经复验。总览不再自动扫描全部渠道流水，完整双向核对成本仍随账本大小增长。下一步对账提速需覆盖晚到回执、退款、跨日重算和全量校验。下方 V16 持续写入调查使用不同负载，保留原结论。
 
-V17 [历史回归](./docs/verification/V17验证.md)通过 18 项 Java、8 项客户端、39 组接口和 14 个 Chrome 用例。双实例竞争、消息重放、依赖恢复与百万合成订单历史退款均通过。
+## 历史性能实验
 
-V16.2 [历史回归记录](./docs/verification/V16.2验证.txt)为三端编译成功，14 个 Java、36 个接口、6 个前端单元、12 个 Chrome 用例通过。另做过双实例、消息重试去重、断连、还原、隐私和监控演练。小程序仅编译，支付为模拟，外部告警仅验证到回环接收器。真实微信、商户收款与对账、大模型、值班渠道和跨机容灾仍需外部条件及独立验收。
+[V16.1 分层诊断](./docs/operations/V16.1分层压测与根因分析.md)和[离线时间线](./docs/verification/performance/io161/index.html)记录了两轮各 15 分钟的持续写入。V16.2 沿用 V16.1 JAR 与 V16 表结构，仅调整本机 [Compose](./deploy/compose.yaml) 的 InnoDB 刷页参数，保留原提交持久化配置。复验需保留本地 `artifacts/releases/SportTutor-V16.1.zip`。
 
-## 性能问题停在哪里
-
-**区分交付版本和应用版本**　V16.1 优化通知投递、收件查询和数据库访问。V16.2 沿用 V16.1 的 JAR 和 V16 表结构，只调整本地开发与 QA 的 [Compose](./deploy/compose.yaml) 配置并补充诊断工具。InnoDB 后台 I/O 容量从 10000 / 20000 调为 200 / 400，redo 和 binlog 提交持久化均保持 1，生产模板未动。保留本地 `artifacts/releases/SportTutor-V16.1.zip`，分层复验脚本要从中提取同一应用。
-
-同机分开跑两轮，每轮 15 分钟，120 个家庭，步间等待 350 ms，Hikari 池 12。两轮合计 563,692 次请求、140,923 单，计量期无请求错误、连接超时或账实差异。
-
-| 指标 | 原配置 | 调整后 |
-| --- | ---: | ---: |
-| 整轮 P95 / P99（ms） | 74.7 / 194.5 | 65.1 / 136.3 |
-| 最慢一分钟 P95（ms） | 244.1 | 142.6 |
-| 平均等连接（ms） / 等待线程峰值 | 4.15 / 47 | 3.21 / 49 |
-| 平均 COMMIT（ms） / 末次脏页数 | 3.05 / 1,511 | 3.61 / 3,834 |
-
-**结论有边界**　34 个慢提交窗口全部伴随独立 Docker 卷同步变慢，其中 24 个也伴随 Windows 原生同步变慢。最有力的解释是共享存储路径排队，提交变慢后连接被占用更久。物理盘、驱动、WSL2 和 MySQL 内部调度各自的贡献未能独立量化。[历史单分钟 P95 超过 1 秒](./docs/operations/V16持续压测诊断与优化.md)在这两轮没有复现。均值改善，但等待峰值、提交耗时和脏页仍需跟踪。
-
-若下一轮继续性能排查，优先分开统计启动期与稳态，延长同条件对照并观察脏页、检查点距离、停压后回落时间和连接排队持续时长。保留旧数据，另开输出目录。先读[分层分析](./docs/operations/V16.1分层压测与根因分析.md)、[离线时间线](./docs/verification/performance/io161/index.html)和[运维演练手册](./docs/operations/运维演练手册.md)。当前结果不能推算生产容量。
+当时的慢提交窗口伴有共享存储同步变慢，未分别量化物理盘、驱动、WSL2 和 MySQL 调度的影响。若继续调查，分开统计启动与稳态，比较脏页、检查点、停压恢复和连接排队时长。旧实验保留原始数据，新实验另开输出目录。生产参数和容量仍需独立测量。
 
 ## 后续协作约定
 
-用户兼顾真实上线和 Java 后端、AI 全栈求职。开发任务由助手主动实现、验证并讲清关键取舍，讨论任务按用户要求控制范围。聊天保留结论、风险和下一步。每轮向 TASKS 追加进展与验证依据，已定规范同步 SPEC，技术收获按需写入[学习笔记](./docs/learning/体育家教技术学习笔记.md#finance21a)和[模拟面试](./docs/learning/技术讨论与模拟面试.md#interview21)。学习材料以项目中的真实代码路径为引子，核心逻辑用少量伪代码，区分已实现、模拟验证和待接入。
+用户兼顾真实上线和 Java 后端、AI 全栈求职。开发任务由助手主动实现、验证并讲清关键取舍，讨论任务按用户要求控制范围。聊天保留结论、风险和下一步。每轮向 TASKS 追加进展与验证依据，已定规范同步 SPEC，技术收获按需写入[学习笔记](./docs/learning/体育家教技术学习笔记.md#db-audit30)和[模拟面试](./docs/learning/技术讨论与模拟面试.md#interview-db-audit30)。学习材料以项目中的真实代码路径为引子，核心逻辑用少量伪代码，区分已实现、模拟验证和待接入。

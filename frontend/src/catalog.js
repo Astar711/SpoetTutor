@@ -64,7 +64,8 @@ export function cards(d, tab) {
   }
   if (tab === "选课" || tab === "排课") {
     for (const s of d.slots || []) {
-      const p = d.products.find((x) => x.id === s.product);
+      const p =
+        s.units != null ? s : d.products.find((x) => x.id === s.product);
       const root = s.id === s.series_id;
       if (family && (!root || !p || new Date(s.starts) <= today)) continue;
       const offered = { ...s, units: p?.units, cancel_hours: p?.cancel_hours };
@@ -111,6 +112,16 @@ export function cards(d, tab) {
           s.kind === "SINGLE" &&
           !s.request_id && ["watch", "排队候补"],
         !family && ["substitute", "代课"],
+        admin &&
+          !d.permissions &&
+          s.kind === "SINGLE" &&
+          !s.request_id &&
+          !+s.occupied &&
+          new Date(s.starts) > today && [
+            "stopSlot",
+            "停开课次",
+            { starts: s.starts },
+          ],
         !family && ["reschedule", "整节改期"],
       );
     }
@@ -121,7 +132,7 @@ export function cards(d, tab) {
         p,
         "课时包",
         p.name,
-        teacher(p.coach) +
+        (p.teacher || teacher(p.coach)) +
           " · " +
           p.units +
           " 次 × " +
@@ -165,9 +176,9 @@ export function cards(d, tab) {
         family && [
           "mediaConsent",
           +x.media_blocked ? "恢复影像上传" : "停用影像并清除照片",
-          { blocked: +x.media_blocked ? 0 : 1 },
+          { blocked: +x.media_blocked ? 0 : 1, revision: x.revision },
         ],
-        admin && d.catalog && ["emergency", "查阅紧急资料"],
+        admin && !d.permissions && ["emergency", "查阅紧急资料"],
       );
   else if (tab === "课表")
     for (const x of d.entries || []) {
@@ -187,6 +198,13 @@ export function cards(d, tab) {
           (x.feedback || "") +
           (x.review ? "\n" + x.score + " 星 · " + x.review : ""),
         "",
+        admin &&
+          !d.permissions &&
+          ["PRESENT", "ABSENT"].includes(x.state) && [
+            "correctAttendance",
+            x.state === "PRESENT" ? "撤销签到" : "更正为完课",
+            { expected: x.state, revision: x.attendance_revision },
+          ],
         staff && booked && ["checkin", "签到"],
         staff && booked && ["absent", "缺勤"],
         staff && x.state === "PRESENT" && ["finish", "完课"],
@@ -614,8 +632,12 @@ export function cards(d, tab) {
           (day(x.expires) || "可随时撤回"),
         "",
         x.state === "INVITED" &&
-          d.me.id === x.guardian && ["acceptInvite", "确认共享"],
-        ["unbind", "解除或拒绝"],
+          d.me.id === x.guardian && [
+            "acceptInvite",
+            "确认共享",
+            { revision: x.revision },
+          ],
+        ["unbind", "解除或拒绝", { revision: x.revision }],
       );
     for (const x of d.consents)
       add(
@@ -714,7 +736,7 @@ export function cards(d, tab) {
         x.job + " #" + x.ref_id,
         x.last_error + " · " + day(x.retry_at),
         x.attempts + " 次",
-        ["retryJob", "恢复扫描"],
+        ["retryJob", "恢复扫描", { revision: x.revision }],
       );
   if (tab === "投递")
     for (const x of d.outbox)
@@ -724,16 +746,26 @@ export function cards(d, tab) {
         "消息 #" + x.id,
         (x.last_error || "待投递") + " · " + day(x.retry_at),
         x.attempts + " 次",
-        +x.attempts > 0 && ["retryEvent", "重新投递"],
+        +x.retryable && ["retryEvent", "重新投递", { revision: x.revision }],
       );
   if (tab === "对账") {
     for (const x of d.differences)
       add(
         x,
-        "渠道差异",
+        {
+          CASH_ONLY: "缺渠道回执",
+          CHANNEL_ONLY: "缺平台流水",
+          STATE: "状态异常",
+          EXCEPTION: "待核查",
+          ORDER: "订单不匹配",
+          AMOUNT: "金额不匹配",
+        }[x.reason] || "渠道差异",
         x.reference_id,
-        "本地 " + (x.actual == null ? "未入账" : yuan(x.actual)),
-        yuan(x.amount),
+        "订单 #" +
+          x.order_id +
+          " · 本地 " +
+          (x.actual == null ? "未入账" : yuan(x.actual)),
+        x.amount == null ? "渠道无记录" : yuan(x.amount),
       );
     for (const x of d.channels)
       add(
@@ -839,7 +871,7 @@ export function cards(d, tab) {
         "账号与资料",
         "注销家庭账号",
         "将影响全家 " +
-          d.children.length +
+          (d.childCount ?? d.children.length) +
           " 名学员。提交前请先处理未完成的预约、退款与课时。经复核后清除家庭资料、照片及成长记录，交易、凭证与必要审计保留，无法找回。",
         "",
         ["requestClosure", "注销前检查"],

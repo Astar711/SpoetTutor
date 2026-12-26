@@ -93,7 +93,9 @@ public class Monitor {
             });
   }
 
-  public static long update(Store db, Actor a, Fields f, boolean threshold) {
+  @Transactional(propagation = Propagation.MANDATORY)
+  public long update(Actor a, Fields f, boolean threshold) {
+    a.demand(threshold ? "threshold" : "acknowledge");
     a.require("ADMIN");
     String reason = f.text("reason", 170);
     if (threshold) {

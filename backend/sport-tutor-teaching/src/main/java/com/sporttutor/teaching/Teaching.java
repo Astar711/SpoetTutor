@@ -23,6 +23,7 @@ public class Teaching implements TeachingCommands {
   public long apply(Actor actor, String operation, Fields input) {
     actor.demand(operation);
     return switch (operation) {
+      case "correctAttendance" -> attendance.correct(actor, input);
       case "checkin", "finish", "absent", "checkinAll", "finishAll" ->
           attendance.apply(actor, operation, input);
       case "assign" -> training.assign(actor, input);

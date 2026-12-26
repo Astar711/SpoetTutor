@@ -1,6 +1,7 @@
 package com.sporttutor.ops;
 
 import com.rabbitmq.client.Channel;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.sporttutor.core.*;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +27,10 @@ public class Delivery {
   private final Store db;
   private final RabbitTemplate mq;
 
-  public Delivery(Store db, RabbitTemplate mq, PlatformTransactionManager manager) {
+  private final MeterRegistry registry;
+
+  public Delivery(Store db, RabbitTemplate mq, PlatformTransactionManager manager, MeterRegistry registry) {
+    this.registry = registry;
     this.tx = new TransactionTemplate(manager);
     tx.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
     this.db = db;
@@ -68,11 +72,12 @@ public class Delivery {
 
   @Scheduled(fixedDelay = 10000)
   public void recoverMissingInbox() {
-    db.run(
+    int reopened = db.run(
         """
 update ops_event e left join ops_notice n on n.id=e.id
- set e.sent=0,e.last_error='NO_INBOX' where e.sent=1 and e.delivered_at is null and e.retry_at<=now() and n.id is null
+ set e.sent=0,e.revision=e.revision+1,e.last_error='NO_INBOX' where e.sent=1 and e.delivered_at is null and e.retry_at<=now() and n.id is null
 """);
+    count("reopened", reopened);
   }
 
   private static String marks(int size) {
@@ -143,31 +148,40 @@ update ops_event e left join ops_notice n on n.id=e.id
       }
     }
     // An expired worker can never overwrite the new owner's lease.
+    int updated = 0;
     if (!confirmed.isEmpty()) {
       List<Object> args = new ArrayList<>();
       args.add(lease);
       args.addAll(confirmed);
-      db.run(
-          "update ops_event set sent=1,attempts=attempts+1,lease=null,retry_at=now()+interval 3"
+      updated = db.run(
+          "update ops_event set revision=revision+1,sent=1,attempts=attempts+1,lease=null,retry_at=now()+interval 3"
               + " minute,last_error=null where lease=? and id in ("
               + marks(confirmed.size())
               + ")",
           args.toArray());
     }
+    count("confirmed", updated);
     if (confirmed.size() != ids.size()) {
       List<Object> args = new ArrayList<>();
       args.add(error);
       args.add(lease);
       args.addAll(ids);
-      db.run(
-          "update ops_event set retry_at=timestampadd(second,least(300,5 <<"
+      int failed = db.run(
+          "update ops_event set revision=revision+1,retry_at=timestampadd(second,least(300,5 <<"
               + " attempts),now()),attempts=attempts+1,lease=null,last_error=? where lease=? and id"
               + " in ("
               + marks(ids.size())
               + ")",
           args.toArray());
-      log.warn("Outbox retry count={} reason={}", ids.size() - confirmed.size(), error);
+      count("retry", failed);
+      updated += failed;
+      if (failed > 0) log.warn("Outbox retry count={} reason={}", failed, error);
     }
+    count("stale", ids.size() - updated);
+  }
+
+  private void count(String outcome, int rows) {
+    if (rows > 0) registry.counter("sport.delivery.events", "outcome", outcome).increment(rows);
   }
 
   @RabbitListener(queues = "sport.notice", containerFactory = "noticeContainer")
@@ -198,16 +212,18 @@ update ops_event e left join ops_notice n on n.id=e.id
             db.run(
                 "insert into ops_notice(id,recipient,body) select id,recipient,body from ops_event"
                     + clause
-                    + " on duplicate key update body=ops_notice.body",
+                    + " and redacted_at is null on duplicate key update body=ops_notice.body",
                 args);
           });
     } catch (RuntimeException ex) {
       // No inbox was committed. The scheduled check reopens the outbox after its grace period.
       log.warn(
           "Inbox transaction failed count={} reason={}", ids.size(), ex.getClass().getSimpleName());
+      count("inbox_failure", ids.size());
       for (long tag : tags) channel.basicNack(tag, false, false);
       return;
     }
+    count("inbox_commit", ids.size());
     for (long tag : tags) channel.basicAck(tag, false);
   }
 }

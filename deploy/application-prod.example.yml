@@ -1,5 +1,10 @@
-# Copy outside Git as application-prod.yml or use environment variables.
+# Render all placeholders into a private application-prod.yml outside Git.
+# Configure a trusted proxy and block direct access to the application port.
+# SPORT_DB_URL must include sslMode=VERIFY_IDENTITY and connectionTimeZone=Asia/Shanghai.
 sport:
+  outbox:
+    redact: false
+    retention-days: 90
   privacy:
     key: ${SPORT_PRIVACY_KEY}
     version: ${SPORT_PRIVACY_VERSION:1}

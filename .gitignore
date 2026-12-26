@@ -1,4 +1,5 @@
-# 本地凭据、环境覆盖和数据库备份
+# 本地协作约定与凭据。只提交示例配置和小程序的公开默认值
+/SportTutor 项目开发要求与协作规范.md
 .secrets/
 .env
 .env.*
@@ -8,19 +9,32 @@
 *.local.properties
 *.local.yml
 *.local.yaml
+application-prod.yml
+application-prod.yaml
+application-prod.properties
+application-*.local.*
+/deploy/secrets/
+/deploy/backups/
 *.pem
 *.key
 *.p12
 *.pfx
 *.jks
+*.keystore
+
+# 数据快照。Flyway 迁移和审查用 SQL 属于源码
 *.sql.gz
 *.sql.bak
+*.sql.xz
+*.sql.zst
 *.dump
-/deploy/application-prod.yml
+*.rdb
+*.aof
 
 # 运行日志、历史交付件、原始压测和诊断输出
 /logs/
 /artifacts/
+/release/
 /验证记录/
 *.log
 *.log.*
@@ -28,6 +42,11 @@
 *.hprof
 *.jfr
 *.zip
+*.tar.gz
+*.jar
+!/.mvn/wrapper/maven-wrapper.jar
+!/backend/.mvn/wrapper/maven-wrapper.jar
+*.class
 /SportTutor-*.sha256
 
 # 构建与测试。保留 Maven Wrapper、Flyway 迁移和前端锁文件
@@ -37,6 +56,10 @@ dist/
 reports/
 test-results/
 playwright-report/
+blob-report/
+playwright/.cache/
+frontend/.vite/
+frontend/unpackage/
 coverage/
 __pycache__/
 *.py[cod]

@@ -23,6 +23,14 @@ public class PromotionService implements Promotions {
   }
 
   @Override
+  public DirectoryFilter.Page choices(Actor actor, View view, long product, Long campus, DirectoryFilter filter) {
+    actor.require("STUDENT");
+    valid(product > 0 && (campus == null || campus > 0), "产品或校区无效");
+    valid(view != View.CAMPAIGNS, "不支持的优惠类型");
+    return reader.choices(actor, view, product, campus, filter);
+  }
+
+  @Override
   public DirectoryFilter.Page list(Actor actor, View view, DirectoryFilter filter) {
     return reader.list(actor, view, filter);
   }

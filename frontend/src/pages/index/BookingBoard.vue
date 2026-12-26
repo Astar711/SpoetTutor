@@ -60,16 +60,8 @@ const entries = computed(() => {
   };
   if (classTasks) source.assignments = [];
   if (packs.value) {
-    const keyword = active.value.q.toLowerCase().trim();
-    source.packOptions = source.products.filter(
-      (p) =>
-        p.kind === "PACK" &&
-        +p.active &&
-        [p.name, p.sport, source.coaches.find((c) => c.id === p.coach)?.name]
-          .join(" ")
-          .toLowerCase()
-          .includes(keyword),
-    );
+    source.slots = [];
+    source.packOptions = rows.value;
   }
   return cards(source, classTasks ? "任务" : props.tab);
 });
@@ -103,11 +95,14 @@ function fetchPage(stack, filter, endpoint = resource.value) {
     active.value = filter;
   };
   if (filter.kind === "PACK") {
-    generation++;
-    loading.value = false;
-    error.value = "";
-    update({ items: [], nextCursor: null });
-    return;
+    const cursor = stack[stack.length - 1];
+    const path =
+      "courses/packs?limit=20&q=" +
+      encodeURIComponent(filter.q.trim()) +
+      (cursor ? "&cursor=" + encodeURIComponent(cursor) : "");
+    return load(path, (result) =>
+      update({ items: result.items, nextCursor: result.next }),
+    );
   }
   const params = classTasks ? { ...filter, classesOnly: true } : filter;
   return load(

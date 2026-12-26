@@ -17,7 +17,7 @@ public class Operations {
 
   public long apply(Actor a, String op, Fields f) {
     a.demand(op);
-    if (java.util.Set.of("hide", "publish", "announce", "reply", "assignTicket", "closeTicket").contains(op))
+    if (java.util.Set.of("announce", "reply", "assignTicket", "closeTicket").contains(op))
       a.require("ADMIN");
     switch (op) {
       case "reply", "assignTicket", "closeTicket":
@@ -37,63 +37,40 @@ public class Operations {
             a.uid(),
             f.id());
         return f.id();
-      case "review":
-        {
-          a.require("STUDENT");
-          check(
-              db.run(
-                      "update booking_entry b join member_child c on c.id=b.child set"
-                          + " b.score=?,b.review=? where b.id=? and c.parent=? and b.state='DONE'"
-                          + " and b.score is null",
-                      f.range("score", 1, 5),
-                      f.text("review", 220),
-                      f.id(),
-                      a.uid())
-                  == 1,
-              "请在完课后评价一次");
-          return f.id();
-        }
-      case "hide":
-        check(
-            db.run(
-                    "update booking_entry set published=0,moderation=? where id=? and score is not"
-                        + " null",
-                    f.text("reason", 160),
-                    f.id())
-                == 1,
-            "评价不存在");
-        return f.id();
-      case "publish":
-        check(
-            db.run(
-                    "update booking_entry set published=1,moderation=null where id=? and score is"
-                        + " not null",
-                    f.id())
-                == 1,
-            "评价不存在");
-        return f.id();
       case "announce":
         db.notifyUser(0, f.text("body", 350));
         return 0;
       case "retryJob":
         a.require("ADMIN");
         f.text("reason", 160);
-        check(db.run("delete from ops_incident where id=?", f.id()) == 1, "该记录已处理");
+        Integer attempt = revision(f);
+        check(db.run("""
+            delete from ops_incident where id=? and (? is null or attempts=?)
+            and not exists(select 1 from ops_job_claim c where c.job=ops_incident.job
+                and c.ref_id=ops_incident.ref_id and c.expires>now(3))
+            """, f.id(), attempt, attempt) == 1, "该任务正在执行或状态已变化");
         return f.id();
       case "retryEvent":
         a.require("ADMIN");
         f.text("reason", 170);
+        Integer version = revision(f);
         check(
             db.run(
-                    "update ops_event set attempts=0,retry_at=now(),last_error=null,lease=null"
-                        + " where id=? and sent=0 and attempts>0 and lease is null",
-                    f.id())
+                    "update ops_event set attempts=0,retry_at=now(),last_error=null,revision=revision+1"
+                        + " where id=? and sent=0 and attempts>0 and lease is null"
+                        + " and (? is null or revision=?)",
+                    f.id(), version, version)
                 == 1,
             "事件不在可重试状态");
         return f.id();
       default:
         throw new Fault(400, "未知运营操作");
     }
+  }
+
+  // Legacy commands predate revision fields. The typed endpoints require them.
+  private Integer revision(Fields input) {
+    return input.values().containsKey("revision") ? input.range("revision", 0, Integer.MAX_VALUE) : null;
   }
 
   private long updateTicket(Actor a, String op, Fields f) {

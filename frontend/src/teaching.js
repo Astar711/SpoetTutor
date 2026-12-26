@@ -10,6 +10,11 @@ export function teachingCommand(op, p) {
   const send = (path, keys) => ["teaching/" + path, keys ? fields(keys) : {}];
   const id = encodeURIComponent(p.id);
   switch (op) {
+    case "correctAttendance":
+      return send(
+        "entries/" + id + "/correction",
+        "revision expected reason feedback",
+      );
     case "checkin":
     case "finish":
     case "absent":

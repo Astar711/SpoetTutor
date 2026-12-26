@@ -83,8 +83,13 @@ public class CashExport {
                         + report.sql()
                         + " where id<?"
                         + scope
-                        + " order by id desc limit 5000",
+                        + " order by id desc limit 5001",
                     before == null ? Long.MAX_VALUE : before);
+            var response = ResponseEntity.ok();
+            if (rows.size() > 5000) {
+              rows = rows.subList(0, 5000);
+              response.header("X-Next-Before", rows.getLast().get("id").toString());
+            }
             var csv = new StringBuilder("\uFEFF" + report.title() + "\r\n");
             for (var row : rows) {
               var join = new StringJoiner(",");
@@ -98,7 +103,7 @@ public class CashExport {
                 actor.role(),
                 type + "Export",
                 rows.size());
-            return ResponseEntity.ok()
+            return response
                 .header("Content-Disposition", "attachment; filename=sporttutor-" + type + ".csv")
                 .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
                 .cacheControl(CacheControl.noStore())

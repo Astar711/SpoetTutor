@@ -289,3 +289,39 @@ test("V25 changing identity removes stale credentials and grants", () => {
     ["staff/appointments", { role: "STUDENT", uid: "9" }],
   );
 });
+
+test("V27 and V30 commands keep the version but never post hidden fields", () => {
+  const input = {
+    id: "11",
+    revision: 0,
+    reason: "重试",
+    recipient: "22",
+    lease: "hidden",
+    contact: "private",
+  };
+  assert.deepEqual(directoryCommand("acceptInvite", input), [
+    "families/grants/11/accept",
+    { revision: "0" },
+  ]);
+  assert.deepEqual(directoryCommand("retryEvent", input), [
+    "operations/outbox/11/retry",
+    { revision: "0", reason: "重试" },
+  ]);
+  assert.deepEqual(directoryCommand("retryJob", input), [
+    "operations/incidents/11/retry",
+    { revision: "0", reason: "重试" },
+  ]);
+});
+
+import { navigation } from "../src/navigation.js";
+test("V36 navigation preserves scopes without duplicating or losing new sections", () => {
+  for (const role of Object.keys(menus)) {
+    const menu = [...menus[role].split(" "), "扩展"];
+    const tabs = navigation(menu, role).flatMap((g) => g.tabs);
+    assert.deepEqual([...tabs].sort(), [...menu].sort());
+  }
+  assert.deepEqual(
+    navigation(["收支"], "ADMIN").flatMap((g) => g.tabs),
+    ["收支"],
+  );
+});

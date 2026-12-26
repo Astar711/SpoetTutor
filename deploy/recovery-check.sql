@@ -16,6 +16,8 @@ SELECT
     OR c.foundation IS NOT NULL OR c.goal IS NOT NULL OR c.share_caution<>0 OR c.media_blocked<>1)
  +(SELECT count(*) FROM member_guardian WHERE (child IN (SELECT id FROM kids) OR guardian IN (SELECT id FROM closed))
      AND (state<>'REVOKED' OR allow_media<>0))
+ +(SELECT count(*) FROM teaching_correction t JOIN booking_entry b ON b.id=t.entry_id
+    JOIN kids k ON k.id=b.child WHERE t.reason<>'')
  +(SELECT count(*) FROM teaching_record t JOIN kids k ON k.id=t.child)
  +(SELECT count(*) FROM teaching_assignment t JOIN kids k ON k.id=t.child)
  +(SELECT count(*) FROM booking_request r JOIN kids k ON k.id=r.child WHERE r.detail<>'')

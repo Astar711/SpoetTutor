@@ -17,6 +17,7 @@ const operations = {
   shift: ["shifts", ["coach", "starts", "ends", "weeks"]],
   block: ["blocks", ["kind", "resource_id", "starts", "ends", "reason"]],
   unblock: ["blocks/:id/cancel"],
+  stopSlot: ["slots/:id/stop", ["starts", "reason"]],
   reschedule: ["slots/:id/reschedule", ["starts", "reason"]],
   substitute: ["slots/:id/substitute", ["coach"]],
   watch: ["slots/:id/watches", ["child"]],
