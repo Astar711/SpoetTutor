@@ -15,6 +15,11 @@ application-prod.properties
 application-*.local.*
 /deploy/secrets/
 /deploy/backups/
+# 仅限开发机的 Compose 覆盖配置和独立支付实验数据
+/deploy/compose*.override.yml
+/deploy/compose*.override.yaml
+/deploy/paylab-data/
+*.local.env
 *.pem
 *.key
 *.p12
@@ -39,8 +44,17 @@ application-*.local.*
 *.log
 *.log.*
 *.pid
+# JVM 崩溃转储、Flight Recorder 与诊断附件
+# docs/verification/performance/jvm38 中的 JSON 和 CSV 是复算样本
 *.hprof
 *.jfr
+*.jfr.part
+*.jfr.gz
+hs_err_pid*
+replay_pid*
+.attach_pid*
+.java_pid*
+*.mdmp
 *.zip
 *.tar.gz
 *.jar

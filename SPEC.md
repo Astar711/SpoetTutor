@@ -6,7 +6,7 @@
 
 单仓库、Maven 多模块、模块化单体。M0 使用 JDK 21、Maven Wrapper 3.3.4 固定 Maven 3.9.16、Spring Boot 4.1.4、Spring MVC、MyBatis-Plus Boot 4 Starter 3.5.19、MySQL 8.4.13 和 Flyway。Boot 父 POM 统一管理兼容依赖，Wrapper 校验发行包 SHA-256。Spring Security 7 和 Redis 在 M1 引入，RabbitMQ 按场景引入，Spring Modulith 后续评估。
 
-本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching、finance 共八个子模块。课程与运营部分功能在 app 内。环境复测见 [README](./README.md)。
+本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching、finance 共八个业务子模块。另有 payment-wire 协议库和 payment-simulator 模拟服务，后者独立打包、独立数据库。课程与运营部分功能在 app 内。环境复测见 [README](./README.md)。
 
 **本轮落地范围**　以下按长期目标维护。当前统一使用 frontend/src 的 Vue 和 uni-app 实现三端。后台用严格同站 Cookie 与 Redis 不透明会话，移动端用 Bearer，Spring Security 负责鉴权。业务写入以 READ COMMITTED 为主，MySQL 默认 RR。校区使用 Mapper，交易用 JdbcTemplate。课酬随完课同一事务写入，RabbitMQ 仅异步投递站内信。实际接口、测试、方案差异和待验证能力见 [交付与验证](./docs/project/交付与验证.md)。
 
@@ -143,6 +143,18 @@ prod 启动前校验数据库角色、TLS、密钥隔离及关闭自动迁移，
 ### V37 可复验的构建与发布
 
 GitHub Actions 以提交摘要固定版本。分支推送、拉取请求和手动操作触发验证。归档时从 Git 暂存区导出干净目录，核对可构建性与敏感文件排除规则。隔离环境核对迁移、API、浏览器、逻辑恢复和重启前后的迁移清单，制品清单覆盖 JAR、镜像、迁移和两端小程序。GHCR 仅允许在 main 手动触发并显式选择发布。生产部署脚本默认只检查 Compose 模型，应用镜像必须指定摘要，生产库由独立作业迁移。
+
+### V38 并发与运行时测量
+
+保留平台线程和 12 连接开发基线。线程模型、池大小、堆上限按单因素对照，记录客户端分位数、借用增量、进程 CPU、GC 和逐场业务不变量。阻塞外部调用使用专属有界执行器，饱和时保留持久化任务待下轮领取，禁止在持锁事务内等待网络。观察超时不能作为业务失败依据。
+
+### V39 独立模拟渠道与最终一致性
+
+仅在 local 且显式启用 sport.remote.enabled 时允许独立模拟渠道，prod 启动检查拒绝此开关。主库 V39、模拟库 V1 独立迁移。只绑定回环，模拟密钥独立随机生成。PAY、REF、REV 对应扣款、正常退款与逾期冲回。渠道按分记账，签名覆盖路径、时刻、随机号和规范正文，响应绑定请求。业务流水号跨重试稳定，每次传输使用新随机号。
+
+订单事务仅写意图，工作线程在短事务中领取，释放连接后先查再发。渠道回执与主动查单共用同一落账入口。按订单、任务顺序加锁，核对编号、归属与金额，入账、发卡或退款和任务终态原子提交。迟到扣款产生独立冲回任务。异常或耗尽进入人工复核，根管理员只能带原因重查，持久化 query_only 限制，查无记录或异常仍回到复核，禁止重查触发渠道提交或直接改账。半开探测未领取到任务时只归还探测资格。独立模拟账单按双方完整集合比对，单侧超过一千行拒绝，留待分批核算。生产商户协议与证书不在模拟范围。
+
+**归档与复验**　主库 V39 和模拟库 V1 分开管理，迁移路径见 [V39 升级与复验](./docs/operations/V39升级与复验.md)。持续集成在常规回归后执行双业务实例支付验收。主应用和模拟服务分别打包，容器只装主应用。保留实验驱动指纹、匿名耗时样本和汇总，原始 JFR、转储、运行配置及密钥仅限本机。
 
 ## 3. 编码与交付
 

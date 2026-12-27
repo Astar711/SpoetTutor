@@ -10,7 +10,16 @@ const emit = defineEmits(["action", "expired"]);
 const refunds = computed(() => props.tab === "退款");
 const states = computed(() =>
   refunds.value
-    ? ["", "REQUEST", "PAYOUT", "VERIFY", "DONE", "REJECTED", "WITHDRAWN"]
+    ? [
+        "",
+        "REQUEST",
+        "SENDING",
+        "PAYOUT",
+        "VERIFY",
+        "DONE",
+        "REJECTED",
+        "WITHDRAWN",
+      ]
     : [
         "",
         "PENDING",

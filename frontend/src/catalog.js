@@ -1,4 +1,4 @@
-import { day, yuan, kinds, labels, can } from "./model";
+import { day, yuan, kinds, labels, can } from "./model.js";
 export function actions(tab, role) {
   const menus = {
     家庭: "child",
@@ -221,7 +221,9 @@ export function cards(d, tab) {
   else if (tab === "订单")
     for (const x of d.orders) {
       const pending = x.state === "PENDING";
-      const checking = ["CAPTURED", "EXCEPTION"].includes(x.channel_state);
+      const checking = ["CAPTURED", "EXCEPTION", "REMOTE_WAIT"].includes(
+        x.channel_state,
+      );
       add(
         x,
         labels[x.state],
@@ -245,10 +247,17 @@ export function cards(d, tab) {
             : "") +
           (+x.needs_check ? "\n逾期收款待核查" : ""),
         yuan(x.total),
-        pending && !checking && family && d.simulation && ["pay", "模拟支付"],
         pending &&
           !checking &&
           family &&
+          d.simulation && [
+            "pay",
+            d.remoteChannel ? "独立渠道模拟支付" : "模拟支付",
+          ],
+        pending &&
+          !checking &&
+          family &&
+          !d.remoteChannel &&
           d.simulation && ["simulate", "模拟异常或延迟"],
         x.state === "REVIEW" && finance && ["rejectOffline", "驳回凭证"],
         +x.needs_check && finance && ["clearReceipt", "登记核查结果"],

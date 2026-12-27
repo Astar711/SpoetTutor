@@ -325,3 +325,26 @@ test("V36 navigation preserves scopes without duplicating or losing new sections
     ["收支"],
   );
 });
+
+import { cards } from "../src/catalog.js";
+test("V39 separate channel hides alternate capture during settlement", () => {
+  const row = { id: "12", state: "PENDING", total: 1300 };
+  const model = {
+    me: { role: "STUDENT" },
+    simulation: true,
+    remoteChannel: true,
+    orders: [row],
+  };
+  const buttons = () => cards(model, "订单")[0].buttons.map((x) => x.op);
+  assert.deepEqual(buttons(), ["pay", "cancel"]);
+  for (const state of ["REMOTE_WAIT", "EXCEPTION"]) {
+    row.channel_state = state;
+    assert.deepEqual(buttons(), ["cancel"]);
+    model.me.role = "ADMIN";
+    assert.ok(!buttons().includes("offline"));
+    model.me.role = "STUDENT";
+  }
+  delete row.channel_state;
+  model.remoteChannel = false;
+  assert.ok(buttons().includes("simulate"));
+});

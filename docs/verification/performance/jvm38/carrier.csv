@@ -1,0 +1,13 @@
+round,executor,scenario,tasks,wallMs,p95Ms,peakInWait,pinnedEvents
+1,platform,FREE,96,311.949,309.869,8,0
+1,virtual,FREE,96,27.768,27.694,96,0
+1,platform,LIMITED,96,305.465,305.413,8,0
+1,virtual,LIMITED,96,309.789,308.276,8,0
+1,platform,MONITOR,96,306.778,304.829,8,0
+1,virtual,MONITOR,96,364.588,364.562,8,96
+2,virtual,MONITOR,96,307.793,307.741,8,96
+2,platform,MONITOR,96,304.531,304.507,8,0
+2,virtual,LIMITED,96,311.654,307.543,8,0
+2,platform,LIMITED,96,307.654,307.619,8,0
+2,virtual,FREE,96,26.016,26.011,96,0
+2,platform,FREE,96,310.117,306.699,8,0

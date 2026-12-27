@@ -22,6 +22,10 @@ public class TradeClosureStep implements FamilyClosureStep {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void inspect(long uid, List<String> blocked) {
+    if (db.count("""
+        select count(*) from trade_channel_task t join trade_order o on t.order_id=o.id
+        where o.buyer=? and t.state not in ('DONE','CANCELLED')
+        """, uid)>0) blocked.add("有独立渠道款项待核查");
     if (db.count(
                 "select count(*) from trade_order where buyer=? and (state in"
                     + " ('PENDING','REVIEW','REFUNDING') or needs_check=1)",

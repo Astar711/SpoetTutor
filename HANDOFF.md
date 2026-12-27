@@ -1,12 +1,12 @@
 # SportTutor 开发交接
 
-更新于 2026-12-27 · Windows / PowerShell
+更新于 2026-12-28 · Windows / PowerShell
 
-**从这里接手**　本次归档标签为 [v37.0.0](https://github.com/Astar711/SpoetTutor/tree/v37.0.0)，覆盖 V27～V37。上个归档为 [v26.0.0](https://github.com/Astar711/SpoetTutor/tree/v26.0.0)。最近一次迁移为 V35。先读 [SPEC](./SPEC.md)、[TASKS](./TASKS.md) 末尾及[业务与技术差距核对](./docs/project/业务与技术差距核对.md)。从 V26 升级需追加六个迁移，从 V30 升级需追加四个。停写、备份后再升级，所有身份需重新登录，禁止混用旧版会话。
+**从这里接手**　当前归档为 [v39.0.0](https://github.com/Astar711/SpoetTutor/tree/v39.0.0)，覆盖 [V38 并发实验](./docs/verification/V38并发与JVM实验.md)和 [V39 独立支付](./docs/verification/V39独立模拟支付.md)。上个归档为 [v37.0.0](https://github.com/Astar711/SpoetTutor/tree/v37.0.0)。先读 [SPEC](./SPEC.md)、[TASKS](./TASKS.md) 末尾和[业务与技术差距核对](./docs/project/业务与技术差距核对.md)。主库 32 个迁移，最高 V39。独立模拟库仅用 V1。各起点的迁移清单、备份和回退见[V39 升级与复验](./docs/operations/V39升级与复验.md)。
 
-**仓库与本地文件**　主分支为 `main`，远端为 [Astar711/SpoetTutor](https://github.com/Astar711/SpoetTutor)。先执行 `git status -sb`。请保留本地 `deploy/.secrets/` 及其配套数据卷。日志在 `logs/`，本机验证包 `SportTutor-V37-local.zip` 及同名 `.sha256` 校验文件在 `artifacts/releases/`，旧实验原始数据在 `artifacts/验证记录/`。这些文件仅在原开发机保留。新克隆请先构建，按[开发指南](./docs/operations/本地开发与测试.md)启动。专题材料见[文档索引](./docs/README.md)。
+**仓库与本地文件**　主分支为 `main`，远端为 [Astar711/SpoetTutor](https://github.com/Astar711/SpoetTutor)。先执行 `git status -sb`。请保留本地 `deploy/.secrets/` 及其配套数据卷。日志在 `logs/`，本机验证包 `SportTutor-V39-local.zip` 与 `SportTutor-V37-local.zip` 及同名 `.sha256` 校验文件在 `artifacts/releases/`，旧实验原始数据在 `artifacts/验证记录/`。这些文件仅在原开发机保留。新克隆请先构建，按[开发指南](./docs/operations/本地开发与测试.md)启动。专题材料见[文档索引](./docs/README.md)。
 
-**本轮交接**　[审查](./docs/verification/V30数据库与性能专项审查.md) → [优化复验](./docs/verification/V31至V37验证.md) → [发布步骤](./docs/operations/V37发布与恢复.md)。本次仅归档源码和文档。验收使用隔离卷，8080 开发实例及其数据库仍保留 V30 状态。下一步单独讨论 AI 模块设计。真实商户、真机和生产环境仍需单独验收。
+**本轮交接**　保留平台线程和 12 个数据库连接。独立模拟支付默认关闭，仅用于本机。验收使用隔离卷，8080 开发实例及其数据库仍保留 V30 状态。下一步单独讨论 AI 模块设计。真实商户、真机和生产环境仍需单独验收。
 
 ## 业务和代码从哪里看
 
@@ -23,7 +23,8 @@
 | 家庭与隐私 | [会员契约](./backend/sport-tutor-member/src/main/java/com/sporttutor/member/api) 管理家庭和授权。[注销协调器](./backend/sport-tutor-app/src/main/java/com/sporttutor/ops/Closure.java) 按模块收集阻塞项并执行清理 |
 | 页面与运维 | [页面上下文](./frontend/src/useWorkspace.js) 与各列表独立加载。[运维控制器](./backend/sport-tutor-app/src/main/java/com/sporttutor/admin/OperationsController.java) 处理投递、告警和审计 |
 | 其他写入与查询 | Java 21、Spring Boot 4.1.4、[八模块 Maven 单体](./backend/pom.xml)。从 app 的 Commands.java 看命令分派，从 [Workspace.java](./backend/sport-tutor-app/src/main/java/com/sporttutor/Workspace.java) 看页面查询，Dashboard.java 保留旧聚合。member 管账号与授权，resource 管资源，booking 管排课预约，trade 管交易，teaching 管教学 |
-| 事务和异步 | common 的 Store.java、app 的 ops/Delivery.java、ops/Work.java 与 ops/JobRunner.java。MySQL 8.4 为业务事实来源，主要用参数化 JDBC，校区用 MyBatis-Plus，另有 Redis 和 RabbitMQ。数据库变更追加 [Flyway 迁移](./backend/sport-tutor-app/src/main/resources/db/migration)，当前到 V35 |
+| 独立支付 | [ChannelPump](./backend/sport-tutor-app/src/main/java/com/sporttutor/order/ChannelPump.java) 负责调度。[RemoteJournal](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/payment/RemoteJournal.java) 处理主库确认和核对。[模拟服务](./backend/payment-simulator) 使用[独立协议库](./backend/payment-wire)与单独的 MySQL |
+| 事务和异步 | common 的 Store.java、app 的 ops/Delivery.java、ops/Work.java 与 ops/JobRunner.java。MySQL 8.4 为业务事实来源，主要用参数化 JDBC，校区用 MyBatis-Plus，另有 Redis 和 RabbitMQ。数据库变更追加 [Flyway 迁移](./backend/sport-tutor-app/src/main/resources/db/migration)，当前到 V39 |
 
 ## 本机恢复与验收
 
@@ -33,12 +34,13 @@
 | --- | --- |
 | 源码改动后构建 | `.\deploy\build.ps1` 执行 npm ci、三端构建和 Maven clean verify，H5 随 JAR 交付 |
 | 开发服务未启动 | 确认 Docker Desktop 可用，运行 `.\deploy\start.ps1`，访问 [本地应用](http://127.0.0.1:8080/) |
-| V37 发布验证 | 在独立构建目录运行 `.\deploy\test-release.ps1`，需要 Chrome 和空闲的 18080。脚本自行创建及回收临时栈 |
+| 主项目发布验证 | 在独立构建目录运行 `.\deploy\test-release.ps1`，需要 Chrome 和空闲的 18080。脚本自行创建及回收临时栈 |
+| 独立支付 | `.\deploy\test-payment.ps1 -WithPeer` 自动验收。需手动体验时改用 `-Interactive`，在 18086 访问合成数据 |
 | 日常 QA | 单独终端运行 `.\deploy\start.ps1 -QA`，等 [18080 健康检查](http://127.0.0.1:18080/actuator/health) 返回 UP，再开终端运行 `.\deploy\test.ps1`。需 Chrome，仅使用合成数据 |
 
-[V37 验收](./docs/verification/V31至V37验证.md)通过 Java 40、客户端 21、HTTP 61、Chrome 22 项，另核对了隔离恢复和重启。小程序完成编译，真机体验待验证。
+[V39 验收](./docs/verification/V39独立模拟支付.md)通过 Java 47、客户端 22、HTTP 61、Chrome 22 项，另核对双库故障、双实例、V37 升级、隔离恢复和重启。小程序完成编译，真机体验待验证。
 
-开发机现有环境见 [V30 联合验收](./docs/verification/V30验证.md)。历史资料按版本查阅[文档导航](./docs/README.md)，各模块的复现实验和端口见[本地测试指南](./docs/operations/本地开发与测试.md)。不要用旧实例的结果替代 V37 验收。
+开发机现有环境见 [V30 联合验收](./docs/verification/V30验证.md)。历史资料按版本查阅[文档导航](./docs/README.md)，各模块的复现实验和端口见[本地测试指南](./docs/operations/本地开发与测试.md)。不要用旧实例的结果替代 V39 验收。
 
 ## V37 性能结论
 
@@ -52,4 +54,4 @@
 
 ## 后续协作约定
 
-用户兼顾真实上线和 Java 后端、AI 全栈求职。开发任务由助手主动实现、验证并讲清关键取舍，讨论任务按用户要求控制范围。聊天保留结论、风险和下一步。每轮向 TASKS 追加进展与验证依据，已定规范同步 SPEC，技术收获按需写入[学习笔记](./docs/learning/体育家教技术学习笔记.md#db-audit30)和[模拟面试](./docs/learning/技术讨论与模拟面试.md#interview-db-audit30)。学习材料以项目中的真实代码路径为引子，核心逻辑用少量伪代码，区分已实现、模拟验证和待接入。
+用户兼顾真实上线和 Java 后端、AI 全栈求职。开发任务由助手主动实现、验证并讲清关键取舍，讨论任务按用户要求控制范围。聊天保留结论、风险和下一步。每轮向 TASKS 追加进展与验证依据，已定规范同步 SPEC，技术收获按需写入[学习笔记](./docs/learning/体育家教技术学习笔记.md#module38)和[模拟面试](./docs/learning/技术讨论与模拟面试.md#interview38)。学习材料以项目中的真实代码路径为引子，核心逻辑用少量伪代码，区分已实现、模拟验证和待接入。

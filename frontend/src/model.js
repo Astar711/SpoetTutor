@@ -46,6 +46,8 @@ export const labels = {
   FORMED: "已成团",
   PARTIAL: "已退剩余课时",
   PAUSED: "退款中",
+  REMOTE_WAIT: "渠道处理中",
+  SENDING: "原路退款中",
   PAYOUT: "待线下退款",
   VERIFY: "待核实退款",
   WITHDRAWN: "已撤回",

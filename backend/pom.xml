@@ -22,6 +22,8 @@
         <module>sport-tutor-teaching</module>
         <module>sport-tutor-resource</module>
         <module>sport-tutor-app</module>
+        <module>payment-wire</module>
+        <module>payment-simulator</module>
     </modules>
     <properties>
         <java.version>21</java.version>

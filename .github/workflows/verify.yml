@@ -40,12 +40,15 @@ jobs:
         working-directory: frontend
       - name: Isolated migration, API, Chrome, restore and restart
         run: pwsh -NoProfile -File deploy/test-release.ps1
+      - name: Verify independent payment stores, callbacks and two-instance recovery
+        run: pwsh -NoProfile -File deploy/test-payment.ps1 -WithPeer
       - name: Verify alerts and build the runtime image
         run: |
           docker run --rm --network none -v "$PWD/deploy/alerts.yml:/rules.yml:ro" --entrypoint /bin/promtool prom/prometheus@sha256:63805ebb8d2b3920190daf1cb14a60871b16fd38bed42b857a3182bc621f4996 check rules /rules.yml
           docker build -f deploy/Dockerfile -t sporttutor:"$GITHUB_SHA" .
           mkdir release
           cp backend/sport-tutor-app/target/*.jar release/
+          cp backend/payment-simulator/target/*.jar release/
           cp -r backend/sport-tutor-app/src/main/resources/db/migration release/
           tar -czf release/mini.tar.gz -C frontend/dist/build student coach
           docker save sporttutor:"$GITHUB_SHA" | gzip > release/image.tar.gz

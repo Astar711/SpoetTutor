@@ -10,11 +10,13 @@ class WorkspaceQueries {
   private final Store db;
   private final Privacy privacy;
   private final boolean simulation;
+  private final boolean remoteChannel;
 
   WorkspaceQueries(Store db, Privacy privacy, org.springframework.core.env.Environment env) {
     this.db = db;
     this.privacy = privacy;
     this.simulation = env.matchesProfiles("local");
+    this.remoteChannel = simulation && env.getProperty("sport.remote.enabled", Boolean.class, false);
   }
 
   Map<String, Object> session(Actor a) {
@@ -22,6 +24,7 @@ class WorkspaceQueries {
     boolean student = a.is("STUDENT");
     var data = new LinkedHashMap<String, Object>();
     data.put("simulation", simulation);
+    if (student && remoteChannel) data.put("remoteChannel", true);
     if (a.grants() != null) data.put("permissions", a.grants());
     data.put(
         "me",

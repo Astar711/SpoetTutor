@@ -10,6 +10,11 @@
     <dependencies>
         <dependency>
             <groupId>com.sporttutor</groupId>
+            <artifactId>payment-wire</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sporttutor</groupId>
             <artifactId>sport-tutor-finance</artifactId>
             <version>${project.version}</version>
         </dependency>

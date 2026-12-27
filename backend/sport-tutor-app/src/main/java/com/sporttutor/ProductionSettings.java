@@ -9,6 +9,7 @@ final class ProductionSettings {
 
   static void verify(Environment e) {
     if (!e.matchesProfiles("prod")) return;
+    require(!e.getProperty("sport.remote.enabled", Boolean.class, false), "simulation disabled");
     require(!e.matchesProfiles("local", "smoke"), "mixed profiles");
     require("false".equalsIgnoreCase(e.getProperty("spring.flyway.enabled")), "offline migrations");
     require("st_app".equals(e.getProperty("spring.datasource.username")), "runtime database role");

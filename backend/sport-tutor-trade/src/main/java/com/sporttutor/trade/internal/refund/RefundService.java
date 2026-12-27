@@ -3,6 +3,7 @@ package com.sporttutor.trade.internal.refund;
 import static com.sporttutor.core.Fault.*;
 
 import com.sporttutor.trade.internal.payment.SettlementChannel;
+import com.sporttutor.trade.internal.payment.ChannelTasks;
 import static com.sporttutor.trade.internal.passbook.domain.PassBalance.Action.RESERVE;
 
 import com.sporttutor.trade.*;
@@ -12,6 +13,7 @@ import com.sporttutor.trade.internal.passbook.PassLedger;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.sporttutor.finance.api.EarningsLedger;
+import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -23,13 +25,15 @@ import com.sporttutor.trade.api.TradeFacade.RefundQuote;
 public class RefundService {
   private final Store db;
   private final SettlementChannel channel;
+  private final ChannelTasks tasks;
   private final ReservationLifecycle reservations;
   private final EarningsLedger ledger;
   private final PassLedger passes;
   private final OrderLifecycle orders;
 
   public RefundService(Store db, ReservationLifecycle reservations, OrderLifecycle orders, PassLedger passes,
-      EarningsLedger ledger, SettlementChannel channel) {
+      EarningsLedger ledger, SettlementChannel channel, ChannelTasks tasks) {
+    this.tasks = tasks;
     this.channel = channel;
     this.ledger = ledger;
     this.db = db;
@@ -169,7 +173,21 @@ public class RefundService {
       db.run("update trade_refund set state='PAYOUT' where id=?", id);
       return;
     }
+    if (approve && r.dec("amount").signum() > 0 && db.count("""
+        select count(*) from trade_cash where order_id=? and reference_id=? and channel='REMOTE'
+        """, r.id("order_id"), "PAY-" + r.id("order_id")) == 1) {
+      tasks.enqueue("REF-" + id, r.id("order_id"), r.dec("amount"));
+      db.run("update trade_refund set state='SENDING' where id=?", id);
+      return;
+    }
     complete(id, approve);
+  }
+
+  public void confirmed(long id, long order, BigDecimal amount) {
+    check(db.run("""
+        update trade_refund set state='REQUEST' where id=? and order_id=? and state='SENDING' and amount=?
+        """, id, order, amount) == 1, "渠道退款记录不一致");
+    complete(id, true);
   }
 
   private void complete(long id, boolean approve) {
@@ -234,7 +252,7 @@ public class RefundService {
         var r =
             db.one(
                 "select * from trade_refund where order_id=? and state in"
-                    + " ('REQUEST','PAYOUT','VERIFY')",
+                    + " ('REQUEST','PAYOUT','VERIFY','SENDING')",
                 o.id());
         if (r.s("state").equals("REQUEST")) decide(r.id(), true);
       } else orders.release(o, false);

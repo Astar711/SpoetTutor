@@ -8,6 +8,7 @@
 
 | 版本 | 验收与交付 | 学习材料 |
 | --- | --- | --- |
+| [v39.0.0](https://github.com/Astar711/SpoetTutor/tree/v39.0.0) | [V38 并发与 JVM](./verification/V38并发与JVM实验.md) · [V39 独立模拟支付](./verification/V39独立模拟支付.md) · [升级与复验](./operations/V39升级与复验.md) | [技术笔记 67～68](./learning/体育家教技术学习笔记.md#module38) · [面试 204～215](./learning/技术讨论与模拟面试.md#interview38) |
 | [v37.0.0](https://github.com/Astar711/SpoetTutor/tree/v37.0.0) | [数据库与性能审查](./verification/V30数据库与性能专项审查.md) → [V31～V37 复验](./verification/V31至V37验证.md) → [发布与恢复](./operations/V37发布与恢复.md) | [技术笔记 59～66](./learning/体育家教技术学习笔记.md#db-audit30) · [面试 176～203](./learning/技术讨论与模拟面试.md#interview-db-audit30) |
 | V27～V30 | [家庭授权、模块边界、页面加载与任务接管](./verification/V30验证.md) | [家庭与工作区](./learning/体育家教技术学习笔记.md#module27) · [多实例任务](./learning/体育家教技术学习笔记.md#module30) · [面试 164～175](./learning/技术讨论与模拟面试.md#interview27) |
 | [v26.0.0](https://github.com/Astar711/SpoetTutor/tree/v26.0.0) | [V22～V26 版本归档与复验](./verification/V26验证.md) | [资源到运营](./learning/体育家教技术学习笔记.md#module22) · [面试 151～163](./learning/技术讨论与模拟面试.md#interview22) |
@@ -28,8 +29,8 @@
 | 项目进度 | [开发路线与里程碑](./project/项目开发路线与里程碑.md) · [交付与验证](./project/交付与验证.md) · [差距核对](./project/业务与技术差距核对.md) |
 | 系统设计 | [技术选型与模块化单体](./architecture/技术选型与模块化单体架构设计.md) · [生产级能力](./architecture/生产级能力设计.md) |
 | 数据与中间件 | [数据库规范](./architecture/数据库设计与规范.md) · [唯一 ID](./architecture/唯一ID生成方案.md) · [Redis 与 RabbitMQ](./architecture/Redis与RabbitMQ技术选型及使用边界.md) |
-| 部署与恢复 | [本地开发与测试](./operations/本地开发与测试.md) · [运维演练手册](./operations/运维演练手册.md) |
-| 性能分析 | [持续压测与优化](./operations/V16持续压测诊断与优化.md) · [分层压测与根因分析](./operations/V16.1分层压测与根因分析.md) |
+| 部署与恢复 | [V39 升级与复验](./operations/V39升级与复验.md) · [本地开发与测试](./operations/本地开发与测试.md) · [运维演练手册](./operations/运维演练手册.md) |
+| 性能分析 | [JVM 对照实验](./verification/V38并发与JVM实验.md) · [数据库审查](./verification/V30数据库与性能专项审查.md) · [持续压测与优化](./operations/V16持续压测诊断与优化.md) · [分层压测与根因分析](./operations/V16.1分层压测与根因分析.md) |
 | 技术复盘 | [学习笔记](./learning/体育家教技术学习笔记.md) · [技术讨论与模拟面试](./learning/技术讨论与模拟面试.md) |
 
 ## 验收资料

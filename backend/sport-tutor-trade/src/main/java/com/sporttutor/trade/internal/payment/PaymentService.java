@@ -16,12 +16,14 @@ import com.sporttutor.trade.internal.order.domain.OrderState;
 public class PaymentService {
   private final Store db;
   private final SettlementChannel channel;
+  private final ChannelTasks tasks;
   private final ReservationLifecycle reservations;
   private final PassLedger passes;
   private final OrderLifecycle orders;
 
   public PaymentService(Store db, ReservationLifecycle reservations, OrderLifecycle orders, PassLedger passes,
-      SettlementChannel channel) {
+      SettlementChannel channel, ChannelTasks tasks) {
+    this.tasks = tasks;
     this.channel = channel;
     this.db = db;
     this.reservations = reservations;
@@ -43,7 +45,8 @@ public class PaymentService {
           o.id());
       return;
     }
-    if (op.equals("pay") || op.equals("offline"))
+    if (op.equals("pay") || op.equals("offline")) {
+      tasks.requireAvailable(o.id());
       check(
           db.count(
                   "select count(*) from trade_mock_channel where order_id=? and state in"
@@ -51,6 +54,7 @@ public class PaymentService {
                   o.id())
               == 0,
           "支付结果核查中，请勿重复付款");
+    }
     if (op.equals("offline")) {
       check(o.time("expires").isAfter(LocalDateTime.now()), "订单已过期");
       a.require("ADMIN");
@@ -103,6 +107,10 @@ public class PaymentService {
         o.s("state").equals(mock ? "PENDING" : "REVIEW")
             && o.time("expires").isAfter(LocalDateTime.now()),
         "订单已超时或状态已变更");
+    if (mock && tasks.enabled() && o.dec("total").signum() > 0) {
+      tasks.enqueue("PAY-" + o.id(), o.id(), o.dec("total"));
+      return;
+    }
     paid(o, mock ? "MOCK" : "OFFLINE");
   }
 
@@ -114,6 +122,8 @@ public class PaymentService {
     allow(o.id("buyer") == a.uid());
     check(
         o.s("state").equals("PENDING") && o.time("expires").isAfter(LocalDateTime.now()), "订单不可付款");
+    tasks.requireAvailable(o.id());
+    check(!tasks.enabled(), "独立渠道请使用支付入口");
     String scenario = f.choice("scenario", "DELAY", "LOST", "FAIL", "CANCEL", "MISMATCH");
     return channel.capture(o.id(), o.dec("total"), scenario);
   }

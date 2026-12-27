@@ -101,8 +101,10 @@ public class Dashboard {
           db.projection(
               "select"
                   + " o.id,o.buyer,o.code,o.title,o.total,o.offer_id,o.early_discount,o.venue_fee,o.discount,o.refunded,o.state,o.expires,o.created_at,o.cancel_hours,c.name"
-                  + " student,o.review_reason,(select m.state from trade_mock_channel m where"
-                  + " m.order_id=o.id order by m.id desc limit 1) channel_state"
+                  + " student,o.review_reason,coalesce((select if(t.state='REVIEW','EXCEPTION','REMOTE_WAIT')"
+                  + " from trade_channel_task t where t.reference_id=concat('PAY-',o.id)"
+                  + " and t.state in ('NEW','CHECK','REVIEW')), (select m.state from trade_mock_channel m where"
+                  + " m.order_id=o.id order by m.id desc limit 1)) channel_state"
                   + (student
                       ? ""
                       : ",o.proof,o.offline_by,o.needs_check,o.offline_method,o.check_note,o.reviewed_by")

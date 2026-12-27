@@ -1,0 +1,19 @@
+services:
+  ledger:
+    image: mysql:8.4@sha256:a81d043930e51745522bd5c430961cf8286f0a23f0a9a2a6e0108f7ea71b0902
+    ports: ["127.0.0.1:13315:3306"]
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_DATABASE: paylab
+      MYSQL_USER: paylab
+      MYSQL_PASSWORD: ${PAYLAB_PASSWORD:?Set a separate simulation password}
+    volumes:
+      - ledger_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h127.0.0.1 -upaylab paylab -e 'select 1'"]
+      interval: 4s
+      timeout: 5s
+      retries: 20
+volumes:
+  ledger_data:

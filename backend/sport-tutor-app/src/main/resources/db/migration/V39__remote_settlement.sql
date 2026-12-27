@@ -1,0 +1,27 @@
+CREATE TABLE trade_channel_task (
+ reference_id VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+ order_id BIGINT NOT NULL,
+ cents BIGINT NOT NULL CHECK(cents>0),
+ state VARCHAR(16) NOT NULL DEFAULT 'NEW',
+ attempts INT NOT NULL DEFAULT 0,
+ query_only BOOLEAN NOT NULL DEFAULT FALSE,
+ due DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ lease CHAR(36),
+ source VARCHAR(16),
+ created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+ updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+ INDEX ix_channel_due(state,due,reference_id),
+ INDEX ix_channel_order(order_id,state)
+);
+CREATE TABLE trade_channel_nonce (
+ nonce CHAR(47) CHARACTER SET ascii PRIMARY KEY,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ INDEX ix_nonce_expiry(created_at)
+);
+CREATE TABLE trade_channel_review (
+ id BIGINT PRIMARY KEY AUTO_INCREMENT,
+ reference_id VARCHAR(32) NOT NULL,
+ actor_id BIGINT NOT NULL,
+ reason VARCHAR(160) NOT NULL,
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

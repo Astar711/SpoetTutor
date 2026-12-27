@@ -1,0 +1,19 @@
+server:
+  address: 127.0.0.1
+  port: ${PAYLAB_PORT:19091}
+  tomcat:
+    threads:
+      max: 12
+    max-connections: 64
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:${PAYLAB_DB_PORT:13315}/paylab?sslMode=REQUIRED&connectionTimeZone=Asia/Shanghai
+    username: paylab
+    password: ${PAYLAB_PASSWORD}
+    hikari:
+      maximum-pool-size: 4
+      connection-timeout: 2000
+paylab:
+  key: ${PAYLAB_KEY}
+  callback: ${PAYLAB_CALLBACK:http://127.0.0.1:18086}
+  mode: ${PAYLAB_MODE:NORMAL}

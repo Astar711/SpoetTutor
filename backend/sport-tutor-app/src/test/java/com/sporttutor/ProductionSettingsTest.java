@@ -24,6 +24,11 @@ class ProductionSettingsTest {
     assertDoesNotThrow(() -> ProductionSettings.verify(production()));
   }
 
+  @Test void cannotEnableSimulatedDebitsInProduction() {
+    assertThrows(IllegalStateException.class, () -> ProductionSettings.verify(
+        production().withProperty("sport.remote.enabled","true")));
+  }
+
   @Test void rejectsUnsafeCombinations() {
     var e = production();
     e.addActiveProfile("local");

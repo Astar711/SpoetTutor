@@ -68,6 +68,8 @@ const product = async (options) =>
   ).id;
 const date = (offset = 0) =>
   new Date(Date.now() + 8 * 3600000 + offset).toISOString().slice(0, 19);
+// Reserve a minute for fixture setup in addition to the full 15-minute lesson.
+const lessonCrossesMidnight = () => date().slice(0, 10) !== date(16 * 60000).slice(0, 10);
 // The legacy list truncates at 600 rows. Find a free block even on a well-used QA volume.
 let baseDays = 200;
 for (; baseDays < 50000; baseDays += 165) {
@@ -340,7 +342,7 @@ test("real check-in, feedback, payroll exactly once, media access, rebooking and
       closes: 24,
     })
   ).id;
-  const late = Number(date().slice(11, 13)) === 23;
+  const late = lessonCrossesMidnight();
   const p = await product({ duration: 15 });
   const later = await slot(p, 29, { venue: place, coach: alternate });
   const next = await slot(p, 31, { venue: place, coach: alternate });
@@ -1210,7 +1212,7 @@ test("password rotation, disabling a whole account and new-customer voucher", as
 });
 
 test("batch class, snapshot per student, partial class exit and proof of amount", async (t) => {
-  if (Number(date().slice(11, 13)) === 23)
+  if (lessonCrossesMidnight())
     return t.skip("15-minute lesson crosses local midnight");
   const site = await cmd(admin, "venue", {
     campus: 1,

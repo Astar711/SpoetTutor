@@ -17,7 +17,7 @@ public class OrderQueryService implements OrderQueries {
   private static final Set<String> ORDERS =
       Set.of("PENDING", "REVIEW", "PAID", "REFUNDING", "PARTIAL", "REFUNDED", "CLOSED");
   private static final Set<String> REFUNDS =
-      Set.of("REQUEST", "PAYOUT", "VERIFY", "DONE", "REJECTED", "WITHDRAWN");
+      Set.of("REQUEST", "PAYOUT", "SENDING", "VERIFY", "DONE", "REJECTED", "WITHDRAWN");
   private final Store db;
   private final StudentDirectory directory;
   private final NamedParameterJdbcTemplate jdbc;
@@ -44,7 +44,9 @@ public class OrderQueryService implements OrderQueries {
         : """
           o.id,o.total,o.refunded,o.venue_fee,o.discount,o.early_discount,o.state,o.created_at,
           o.expires,o.review_reason,
-          (select m.state from trade_mock_channel m where m.order_id=o.id order by m.id desc limit 1) channel_state
+          coalesce((select if(t.state='REVIEW','EXCEPTION','REMOTE_WAIT') from trade_channel_task t
+                    where t.reference_id=concat('PAY-',o.id) and t.state in ('NEW','CHECK','REVIEW')),
+                   (select m.state from trade_mock_channel m where m.order_id=o.id order by m.id desc limit 1)) channel_state
           """ + (family ? "" : ",o.proof,o.offline_by,o.offline_method,o.check_note,o.reviewed_by,o.needs_check");
     var sql = new StringBuilder("select o.code,o.title,o.child,").append(columns)
         .append(" from trade_order o ")

@@ -26,13 +26,13 @@ function Start-SportLab($lab){
  docker @opts up -d --wait
  if($LASTEXITCODE){throw "Isolated stack failed to start"}
 }
-function Start-SportApp($lab,[string]$tag,[switch]$ExpectFailure){
+function Start-SportApp($lab,[string]$tag,[switch]$ExpectFailure,[ValidateRange(192,1024)][int]$HeapMiB=448){
  Set-SportLab $lab
  $log="$PSScriptRoot/../logs/lab-$($lab.Num)-$tag.log"
  $java=Join-Path $env:JAVA_HOME 'bin/java'
  $options=@{}
  if($env:OS -eq 'Windows_NT'){$options.WindowStyle='Hidden';$java+='.exe'}
- $lab.Service=Start-Process $java @options -WorkingDirectory (Split-Path $PSScriptRoot -Parent) -ArgumentList @('-Xmx448m','-jar',('"'+$jar+'"')) -RedirectStandardOutput $log -RedirectStandardError "$log.err.log" -PassThru
+ $lab.Service=Start-Process $java @options -WorkingDirectory (Split-Path $PSScriptRoot -Parent) -ArgumentList @("-Xmx${HeapMiB}m",'-jar',('"'+$jar+'"')) -RedirectStandardOutput $log -RedirectStandardError "$log.err.log" -PassThru
  for($i=0;$i -lt 75;$i++){
   Start-Sleep 1
   if($lab.Service.HasExited){

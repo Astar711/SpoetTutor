@@ -3,3 +3,8 @@ backend/mvnw.cmd text eol=crlf
 *.sh text eol=lf
 frontend/tests/load.mjs text eol=lf
 frontend/tests/profile.mjs text eol=lf
+# Keep the JFR experiment driver checksum reproducible on Windows and Linux.
+deploy/jvm/*.mjs text eol=lf
+deploy/jvm/*.java text eol=lf
+docs/verification/performance/jvm38/*.json text eol=lf
+docs/verification/performance/jvm38/*.csv text eol=lf

@@ -25,10 +25,11 @@ public class Monitor {
           "select count(*) n from ops_incident",
           "payment_exception",
           "select (select count(*) from trade_mock_channel where state='EXCEPTION')+(select"
-              + " count(*) from trade_order where needs_check=1) n",
+              + " count(*) from trade_order where needs_check=1)"
+              + "+(select count(*) from trade_channel_task where state='REVIEW') n",
           "refund_age",
           "select coalesce(timestampdiff(second,min(created_at),now()),0) n from trade_refund"
-              + " where state in ('REQUEST','PAYOUT','VERIFY')");
+              + " where state in ('REQUEST','PAYOUT','VERIFY','SENDING')");
   private final Store db;
   private final AtomicLong sample;
   private final Map<String, AtomicLong> values = new HashMap<>(), limits = new HashMap<>();

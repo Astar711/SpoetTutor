@@ -399,7 +399,9 @@ function save() {
     } else if (op === "reviewClosure") {
       await directory.value?.showReviewed(payload.id);
     } else await refreshPage();
-    uni.showToast({ icon: "success", title: "操作成功" });
+    if (op === "pay" && data.value.remoteChannel) {
+      uni.showToast({ icon: "none", title: "已提交，请刷新订单确认收款" });
+    } else uni.showToast({ icon: "success", title: "操作成功" });
   });
 }
 function chosen(field) {
