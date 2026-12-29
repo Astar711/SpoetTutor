@@ -221,9 +221,14 @@ export function cards(d, tab) {
   else if (tab === "订单")
     for (const x of d.orders) {
       const pending = x.state === "PENDING";
-      const checking = ["CAPTURED", "EXCEPTION", "REMOTE_WAIT"].includes(
-        x.channel_state,
-      );
+      const state = x.channelState ?? x.channel_state;
+      // During rolling upgrades an older server only supplies channel_state.
+      const checking =
+        x.paymentBlocked ??
+        ["CAPTURED", "EXCEPTION", "REMOTE_WAIT"].includes(state);
+      const message =
+        x.channelMessage ||
+        (state === "EXCEPTION" ? "支付结果待核查" : labels[state]);
       add(
         x,
         labels[x.state],
@@ -240,9 +245,9 @@ export function cards(d, tab) {
           (pending ? "\n支付截止 " + day(x.expires) : "") +
           (x.proof ? "\n凭证 " + x.proof : "") +
           (x.review_reason ? "\n复核说明 " + x.review_reason : "") +
-          (pending && x.channel_state
+          (pending && message
             ? "\n模拟支付 · " +
-              labels[x.channel_state] +
+              message +
               (checking ? "，请勿重复付款，稍后刷新" : "")
             : "") +
           (+x.needs_check ? "\n逾期收款待核查" : ""),

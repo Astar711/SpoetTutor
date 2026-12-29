@@ -3,6 +3,7 @@ package com.sporttutor.booking;
 import com.sporttutor.booking.internal.EntryChanges;
 import com.sporttutor.booking.internal.LessonFeedback;
 import com.sporttutor.booking.internal.PlanningService;
+import com.sporttutor.booking.internal.SlotRescheduler;
 import com.sporttutor.booking.internal.Waitlist;
 
 import com.sporttutor.booking.api.BookingCommands;
@@ -16,11 +17,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class Schedule implements BookingCommands {
   private final PlanningService planning;
+  private final SlotRescheduler rescheduler;
   private final EntryChanges changes;
   private final Waitlist waiting;
   private final LessonFeedback feedback;
 
-  public Schedule(PlanningService planning, EntryChanges changes, Waitlist waiting, LessonFeedback feedback) {
+  public Schedule(PlanningService planning, SlotRescheduler rescheduler, EntryChanges changes,
+      Waitlist waiting, LessonFeedback feedback) {
+    this.rescheduler = rescheduler;
     this.feedback = feedback;
     this.planning = planning;
     this.changes = changes;
@@ -36,7 +40,7 @@ public class Schedule implements BookingCommands {
       case "shift" -> planning.shifts(actor, input);
       case "block", "unblock" -> planning.block(actor, input, op.equals("unblock"));
       case "stopSlot" -> planning.stop(actor, input);
-      case "reschedule" -> planning.reschedule(actor, input);
+      case "reschedule" -> rescheduler.reschedule(actor, input);
       case "substitute" -> planning.substitute(actor, input);
       case "watch", "unwatch" -> waiting.watch(actor, input, op.equals("unwatch"));
       case "move", "makeup", "leave", "cancelMakeup" -> changes.change(actor, input, op);

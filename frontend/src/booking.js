@@ -23,8 +23,8 @@ const operations = {
   watch: ["slots/:id/watches", ["child"]],
   unwatch: ["watches/:id/cancel"],
   leave: ["entries/:id/leave"],
-  move: ["entries/:id/move", ["slot", "source"]],
-  makeup: ["entries/:id/makeup", ["slot", "source"]],
+  move: ["entries/:id/move", ["slot", "source", "expectedStarts"]],
+  makeup: ["entries/:id/makeup", ["slot", "source", "expectedStarts"]],
   cancelMakeup: ["entries/:id/cancel-makeup"],
 };
 export function bookingCommand(op, payload) {

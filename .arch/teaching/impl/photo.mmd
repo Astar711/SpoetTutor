@@ -1,0 +1,19 @@
+%% title 教学影像写入与撤销
+%% note 预检保存作者、学员授权版本和照片版本，处理图片时不持有数据库锁。家庭关闭再开启也会改变学员版本。照片版本只随附图或删除递增，密钥版本只用于保护密文。换钥仅更新旧版本且仍存在的照片。读图时可沿删图路径追问一份已通过预检的旧请求还能否提交。
+%% evidence MediaController.java PhotoProcessor.java PhotoStorage.java TeachingMedia.java TeachingMediaService.java TeachingAccess.java PhotoAuthorization.java Households.java FamilyMediaAdapter.java Privacy.java frontend/tests/media-lab.mjs
+flowchart TD
+    Snapshot["教学与会员预检，保存版本"] --> Encode["应用在事务外解码、加密"]
+    Encode --> Key["写事务核对密钥、账号和权限"]
+    Key --> Child{"学员版本与授权仍有效？"}
+    Child -->|是| Scope["教练须锁定有效授课关系"]
+    Scope --> Change["按作者、学员和照片版本更新"]
+    Change -->|更新一行并递增版本| Audit["同一事务写审计"]
+    Audit -->|成功| Commit["提交"]
+    Change -.->|更新零行| Abort["回滚"]
+    Audit -.->|失败| Abort
+    Child -.->|否| Abort
+    Off["关闭或重新开启影像"] --> Profile["学员版本加一"]
+    Off -->|仅关闭| Clear["清空已有照片，照片版本加一"]
+    Delete["主家庭单张删除"] --> Clear
+    Profile -.-> Child
+    Clear -.->|旧版本失效| Change

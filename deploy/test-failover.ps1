@@ -27,7 +27,15 @@ try{
  $coord=(Invoke-SportLabSql $a 'show binary log status') -split '\s+'
  if($coord[0] -notmatch '^[a-zA-Z0-9_.-]+$' -or $coord[1] -notmatch '^\d+$'){throw 'Invalid binlog coordinates'}
  docker @source exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_root) mysqldump -uroot --single-transaction --quick --hex-blob --set-gtid-purged=OFF --no-tablespaces --skip-add-drop-table sporttutor' | docker @replica exec -T mysql sh -c 'MYSQL_PWD=$(cat /run/secrets/db_root) mysql -uroot sporttutor'
- if($LASTEXITCODE -or (Invoke-SportLabSql $b 'select count(*) from flyway_schema_history where success=1') -ne '16'){throw 'Bad snapshot'}
+ if($LASTEXITCODE){throw 'Snapshot import failed'}
+ $expected=@(Get-ChildItem "$PSScriptRoot/../backend/sport-tutor-app/src/main/resources/db/migration" -File -Filter 'V*.sql' -Name)
+ $actual=@(Invoke-SportLabSql $a 'select script from flyway_schema_history where success=1')
+ $history='select installed_rank,version,script,checksum,success from flyway_schema_history order by installed_rank'
+ $primaryHistory=@(Invoke-SportLabSql $a $history)
+ $replicaHistory=@(Invoke-SportLabSql $b $history)
+ if(!$expected.Count -or (Compare-Object $expected $actual -CaseSensitive) -or $primaryHistory.Count -ne $expected.Count -or
+    (Compare-Object $primaryHistory $replicaHistory -CaseSensitive)){throw 'Snapshot migration mismatch'}
+ Write-Output "PASS $($actual.Count) migration scripts matched, identical source and replica histories"
  Invoke-SportLabSql $b @"
 SET GLOBAL server_id=26;
 CHANGE REPLICATION FILTER REPLICATE_DO_DB=(sporttutor);
@@ -108,7 +116,7 @@ SET GLOBAL super_read_only=ON;
 select (select count(*) from member_key_check where active_version=2 and retiring_version is null and retiring_proof is null)=1
  and (select count(*) from member_key_history where version_no=2 and completed_at is not null)=1
  and (select count(*) from member_child where id=1 and protected_data=2 and ord(from_base64(contact))=2 and ord(from_base64(caution))=2)=1
- and (select count(*) from teaching_record where protected_photo=2 and ord(photo)=2)=1
+ and (select count(*) from teaching_record where protected_photo=2 and ord(photo)=2 and photo_revision=1)=1
  and (select count(*) from booking_slot where protected_place=2 and ord(from_base64(place))=2)=1;
 '@
  if($check -ne '1'){throw 'Key version markers disagree'}

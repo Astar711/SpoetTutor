@@ -22,9 +22,12 @@ public class ChannelTasks {
 
   public boolean enabled() { return enabled; }
 
+  /** Called after locking the order for pay, offline receipt and local simulation. */
   public void requireAvailable(long order) {
     check(db.count("select count(*) from trade_channel_task where reference_id=?", "PAY-" + order) == 0,
         "渠道正在核查，请勿重复付款");
+    check(db.count("select exists(select 1 from trade_mock_channel m where m.order_id=? and "
+        + PaymentChannel.UNRESOLVED + ")", order) == 0, "支付结果核查中，请勿重复付款");
   }
 
   @Transactional(propagation=Propagation.MANDATORY)

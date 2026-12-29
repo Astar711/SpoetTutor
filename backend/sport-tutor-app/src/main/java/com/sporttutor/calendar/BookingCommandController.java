@@ -38,7 +38,8 @@ public class BookingCommandController {
       @NotBlank @Size(max=120) String reason) {}
   public record Teacher(@NotNull @Positive Long coach) {}
   public record Learner(@NotNull @Positive Long child) {}
-  public record Destination(@NotNull @Positive Long slot, @Positive Long source) {}
+  public record Destination(@NotNull @Positive Long slot, @Positive Long source,
+                            @Size(min=16, max=19) String expectedStarts) {}
 
   // Only explicitly mapped fields enter the shared idempotency signature and audit.
   private Result execute(Actor actor, String key, String op, Long id, Object... pairs) {
@@ -133,7 +134,7 @@ public class BookingCommandController {
       @RequestHeader("Idempotency-Key") String key, @PathVariable long id,
       @Valid @RequestBody Destination body) {
     return execute(actor, key, "move", id,
-        "slot", body.slot(), "source", body.source());
+        "slot", body.slot(), "source", body.source(), "expectedStarts", body.expectedStarts());
   }
 
   @PostMapping("/entries/{id}/leave")
@@ -147,7 +148,7 @@ public class BookingCommandController {
       @RequestHeader("Idempotency-Key") String key, @PathVariable long id,
       @Valid @RequestBody Destination body) {
     return execute(actor, key, "makeup", id,
-        "slot", body.slot(), "source", body.source());
+        "slot", body.slot(), "source", body.source(), "expectedStarts", body.expectedStarts());
   }
 
   @PostMapping("/entries/{id}/cancel-makeup")

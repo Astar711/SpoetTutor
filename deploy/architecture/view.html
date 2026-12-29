@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
+  />
+  <title>SportTutor · ADD 架构图谱</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6f9;
+      color: #152f45;
+      font:
+        15px/1.55 "Microsoft YaHei",
+        sans-serif;
+    }
+    aside {
+      background: #112b40;
+      color: white;
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 280px;
+      overflow: auto;
+      padding: 24px 14px;
+    }
+    header {
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      font-size: 20px;
+      padding-left: 12px;
+    }
+    header small {
+      display: block;
+      color: #8fddd1;
+      font-size: 12px;
+      letter-spacing: 2px;
+    }
+    h2 {
+      font-size: 12px;
+      color: #9fb7ca;
+      margin: 20px 12px 5px;
+    }
+    nav a {
+      display: flex;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      color: #e6eff5;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    nav span {
+      font: 13px/22px monospace;
+      color: #8fddd1;
+    }
+    nav a:hover {
+      background: #22465a;
+    }
+    nav [aria-current] {
+      background: #126861;
+    }
+    main {
+      margin-left: 280px;
+      padding: 24px 3vw;
+    }
+    main > div {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #486578;
+      font-size: 13px;
+    }
+    main > div b {
+      margin-right: auto;
+      color: #14786d;
+      letter-spacing: 1px;
+    }
+    button {
+      border: 1px solid #d0dbe2;
+      background: white;
+      padding: 6px 12px;
+      border-radius: 6px;
+      color: #103e43;
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #14786d;
+    }
+    h1 {
+      font-size: 26px;
+      margin: 14px 0 8px;
+    }
+    p {
+      margin: 0 0 16px;
+      line-height: 1.8;
+      color: #3d566a;
+    }
+    figure {
+      margin: 0;
+      background: white;
+      border: 1px solid #dae4ea;
+      border-radius: 10px;
+      overflow: auto;
+      padding: 16px;
+      min-height: 300px;
+      max-height: 72vh;
+    }
+    figure svg {
+      display: block;
+      margin: auto;
+    }
+    #modules g.node {
+      cursor: pointer;
+    }
+    #modules g.node:focus rect,
+    #modules g.node:hover rect {
+      stroke-width: 3px !important;
+    }
+    #modules .dim {
+      opacity: 0.09;
+    }
+    #modules path.incoming {
+      stroke: #2162bb !important;
+      stroke-width: 2.5px !important;
+    }
+    #modules path.outgoing {
+      stroke: #058473 !important;
+      stroke-width: 2.5px !important;
+    }
+    #modules g.selected rect {
+      fill: #ffe4a8 !important;
+      stroke: #ab6b0b !important;
+    }
+    #legend {
+      margin: 0 0 12px;
+      font-size: 14px;
+      color: #28617b;
+    }
+    footer {
+      margin-top: 16px;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 13px;
+    }
+    footer a {
+      background: #e2eeee;
+      color: #116157;
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: 5px;
+      overflow-wrap: anywhere;
+    }
+    footer a:hover {
+      text-decoration: underline;
+    }
+    @media (max-width: 850px) {
+      aside {
+        position: static;
+        width: auto;
+        padding: 10px;
+      }
+      header {
+        font-size: 16px;
+      }
+      header small {
+        display: inline;
+        margin-left: 12px;
+      }
+      main {
+        margin: 0;
+        padding: 14px;
+      }
+      nav {
+        display: flex;
+        overflow: auto;
+      }
+      nav a {
+        white-space: nowrap;
+      }
+      h2 {
+        display: none;
+      }
+      main > div b {
+        font-size: 11px;
+      }
+      h1 {
+        font-size: 21px;
+      }
+    }
+  </style>
+  <aside>
+    <header>SportTutor <small>ADD 架构图谱</small></header>
+    <nav><!-- index --></nav>
+  </aside>
+  <main>
+    <div>
+      <b>当前架构</b><button id="fit">适应窗口</button
+      ><button id="natural">原始大小</button
+      ><button id="minus" aria-label="缩小">−</button><output></output
+      ><button id="plus" aria-label="放大">＋</button>
+    </div>
+    <!-- views -->
+  </main>
+  <script>
+    const links = [...document.querySelectorAll("nav a")],
+      all = [...document.querySelectorAll("section")];
+    let svg, scale;
+    function resize(value) {
+      scale = Math.max(0.12, Math.min(4, value));
+      svg.style.width = scale * svg.viewBox.baseVal.width + "px";
+      svg.style.height = scale * svg.viewBox.baseVal.height + "px";
+      document.querySelector("output").textContent =
+        Math.round(scale * 100) + "%";
+    }
+    function fit() {
+      const rect = svg.viewBox.baseVal;
+      resize(
+        Math.min(
+          (svg.parentNode.clientWidth - 34) / rect.width,
+          (innerHeight * 0.71 - 34) / rect.height,
+          1.45,
+        ),
+      );
+    }
+    function show() {
+      const i = Math.max(
+        0,
+        links.findIndex((a) => a.hash === location.hash),
+      );
+      all.forEach((s, j) => {
+        s.hidden = j !== i;
+        links[j].removeAttribute("aria-current");
+      });
+      links[i].setAttribute("aria-current", "page");
+      svg = all[i].querySelector("svg");
+      svg.parentNode.scrollTo(0, 0);
+      fit();
+      if (scale < 0.8)
+        resize(
+          Math.min(
+            1,
+            (svg.parentNode.clientWidth - 34) / svg.viewBox.baseVal.width,
+          ),
+        );
+    }
+    const moduleMap = document.querySelector("#modules figure");
+    const legend = document.createElement("div");
+    legend.id = "legend";
+    legend.setAttribute("aria-live", "polite");
+    moduleMap.before(legend);
+    const nodes = [...moduleMap.querySelectorAll("g.node")];
+    const lines = [...moduleMap.querySelectorAll("path[data-edge]")];
+    const nameOf = (node) =>
+      node.id.replace(/^flowchart-/, "").replace(/-\d+$/, "");
+    let selected = null;
+    function highlight(node) {
+      selected = node === selected ? null : node;
+      const name = selected ? nameOf(selected) : "";
+      const sources = [],
+        targets = [];
+      for (const line of lines) {
+        const [, a, b] = line.dataset.id.split("_");
+        if (a === name) targets.push(b);
+        if (b === name) sources.push(a);
+        line.classList.toggle("incoming", b === name);
+        line.classList.toggle("outgoing", a === name);
+        line.classList.toggle("dim", !!name && b !== name && a !== name);
+      }
+      for (const n of nodes) {
+        n.classList.toggle("selected", selected === n);
+        n.classList.toggle(
+          "dim",
+          !!name && ![name, ...sources, ...targets].includes(nameOf(n)),
+        );
+        n.setAttribute("aria-pressed", String(selected === n));
+      }
+      legend.textContent = name
+        ? name +
+          "  ·  依赖（绿） " +
+          (targets.join("、") || "无") +
+          "  ·  被依赖（蓝） " +
+          (sources.join("、") || "无")
+        : "点选模块查看直接依赖，再点一次恢复全图。";
+    }
+    for (const n of nodes) {
+      n.setAttribute("tabindex", "0");
+      n.setAttribute("role", "button");
+      n.setAttribute("aria-label", nameOf(n));
+      n.onclick = () => highlight(n);
+      n.onkeydown = (e) => {
+        if (["Enter", " "].includes(e.key)) {
+          e.preventDefault();
+          highlight(n);
+        }
+      };
+    }
+    highlight(null);
+    document.querySelector("#natural").onclick = () => resize(1);
+    document.querySelector("#fit").onclick = fit;
+    document.querySelector("#minus").onclick = () => resize(scale / 1.2);
+    document.querySelector("#plus").onclick = () => resize(scale * 1.2);
+    window.addEventListener("resize", fit);
+    window.addEventListener("hashchange", show);
+    show();
+  </script>
+</html>

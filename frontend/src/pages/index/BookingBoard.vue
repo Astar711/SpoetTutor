@@ -157,6 +157,7 @@ function choose(slot) {
   emit("action", action.op, { ...row, targets: [slot] }, action.text, {
     slot: slot.id,
     source: row.slot,
+    expectedStarts: row.starts,
   });
 }
 function act(row, action) {

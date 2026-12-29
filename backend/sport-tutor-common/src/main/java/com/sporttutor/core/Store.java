@@ -14,11 +14,6 @@ public class Store {
     this.jdbc = jdbc;
   }
 
-  public byte[] photo(long id) {
-    return jdbc.queryForObject(
-        "select photo from teaching_record where id=?", (rs, n) -> rs.getBytes(1), id);
-  }
-
   public int run(String sql, Object... args) {
     return jdbc.update(sql, args);
   }

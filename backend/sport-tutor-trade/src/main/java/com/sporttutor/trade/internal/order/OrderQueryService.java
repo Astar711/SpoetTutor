@@ -4,6 +4,7 @@ import static com.sporttutor.core.Fault.*;
 import com.sporttutor.core.*;
 import com.sporttutor.member.api.StudentDirectory;
 import com.sporttutor.trade.api.OrderQueries;
+import com.sporttutor.trade.internal.payment.PaymentChannel;
 import java.util.*;
 import java.util.function.Function;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -30,9 +31,42 @@ public class OrderQueryService implements OrderQueries {
 
   private record Row(Fields data, String student) {}
 
-  private List<Row> fetch(Actor actor, Filter f, boolean refunds) {
+  private static final String STAFF_REVIEW =
+      ",o.proof,o.offline_by,o.needs_check,o.offline_method,o.check_note,o.reviewed_by";
+  private static final String STAFF_PAYOUT =
+      ",r.proof,r.method,r.payout_by,r.verified_by,r.requested_by";
+
+  private static void requireRead(Actor actor) {
     actor.require("STUDENT", "ADMIN", "FINANCE");
     actor.demand("tradeRead");
+  }
+
+  @Override
+  public Map<String, List<Map<String, Object>>> snapshot(Actor actor) {
+    requireRead(actor);
+    boolean family = actor.is("STUDENT");
+    String scope = family ? " where o.buyer=?" : "";
+    Object[] params = family ? new Object[] {actor.uid()} : new Object[0];
+    // Preserve the legacy inner join, flat review fields and independent order/refund limits.
+    var orders = db.projection("""
+        select o.id,o.buyer,o.code,o.title,o.total,o.offer_id,o.early_discount,o.venue_fee,
+               o.discount,o.refunded,o.state,o.expires,o.created_at,o.cancel_hours,
+               c.name student,o.review_reason,
+        """ + PaymentChannel.COLUMNS + (family ? "" : STAFF_REVIEW)
+        + " from trade_order o join member_child c on c.id=o.child"
+        + scope + " order by o.id desc limit 300", params);
+    orders.forEach(PaymentChannel::projectLegacy);
+    var refunds = db.rows("""
+        select r.id,r.order_id,r.amount,r.attended,r.units,r.reason,r.state,r.created_at,
+               r.decision_note,o.title
+        """ + (family ? "" : STAFF_PAYOUT)
+        + " from trade_refund r join trade_order o on o.id=r.order_id"
+        + scope + " order by r.id desc limit 200", params);
+    return Map.of("orders", orders, "refunds", refunds);
+  }
+
+  private List<Row> fetch(Actor actor, Filter f, boolean refunds) {
+    requireRead(actor);
     valid(f.limit() >= 1 && f.limit() <= 100 && (f.before() == null || f.before() > 0)
         && (f.orderId() == null || f.orderId() > 0), "分页参数无效");
     valid(f.from() == null || f.to() == null || !f.from().isAfter(f.to()), "日期区间无效");
@@ -40,14 +74,11 @@ public class OrderQueryService implements OrderQueries {
     String table = refunds ? "r" : "o";
     String columns = refunds
         ? "r.id,r.order_id,r.amount,r.units,r.attended,r.reason,r.state,r.created_at,r.decision_note"
-            + (family ? "" : ",r.proof,r.method,r.payout_by,r.verified_by,r.requested_by")
+            + (family ? "" : STAFF_PAYOUT)
         : """
           o.id,o.total,o.refunded,o.venue_fee,o.discount,o.early_discount,o.state,o.created_at,
           o.expires,o.review_reason,
-          coalesce((select if(t.state='REVIEW','EXCEPTION','REMOTE_WAIT') from trade_channel_task t
-                    where t.reference_id=concat('PAY-',o.id) and t.state in ('NEW','CHECK','REVIEW')),
-                   (select m.state from trade_mock_channel m where m.order_id=o.id order by m.id desc limit 1)) channel_state
-          """ + (family ? "" : ",o.proof,o.offline_by,o.offline_method,o.check_note,o.reviewed_by,o.needs_check");
+          """ + PaymentChannel.COLUMNS + (family ? "" : STAFF_REVIEW);
     var sql = new StringBuilder("select o.code,o.title,o.child,").append(columns)
         .append(" from trade_order o ")
         .append(refunds ? "join trade_refund r on r.order_id=o.id " : "")
@@ -108,10 +139,12 @@ public class OrderQueryService implements OrderQueries {
       var r = row.data();
       var review = actor.is("STUDENT") ? null : new Review(r.s("proof"), r.s("offline_by"),
           r.s("offline_method"), r.s("check_note"), r.s("reviewed_by"), r.i("needs_check"));
+      var channel = PaymentChannel.from(r.values());
       return new OrderRow(r.s("id"), r.s("code"), r.s("title"), row.student(), r.dec("total"),
           r.dec("refunded"), r.dec("venue_fee"), r.dec("discount"), r.dec("early_discount"),
-          r.s("state"), r.s("created_at"), r.s("expires"), r.s("channel_state"),
-          r.s("review_reason"), review);
+          r.s("state"), r.s("created_at"), r.s("expires"),
+          Objects.toString(channel.legacyState(), ""), r.s("review_reason"), review,
+          channel.channelState(), channel.paymentBlocked(), channel.blockReason(), channel.channelMessage());
     });
   }
 

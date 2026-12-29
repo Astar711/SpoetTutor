@@ -476,3 +476,69 @@ GitHub 已核对 [V26](https://github.com/Astar711/SpoetTutor/tree/v26.0.0) 与 
 从 v37.0.0 汇总 V38～V39，归档标签为 [v39.0.0](https://github.com/Astar711/SpoetTutor/tree/v39.0.0)。整理支付实验脚本、前端代码、README、文档导航、交接与[升级路径](./docs/operations/V39升级与复验.md)。统一 JVM 实验驱动与样本的行尾，排除转储、运行密钥、个人配置和本地制品。历史记录中的 [Relationships.java](https://github.com/Astar711/SpoetTutor/blob/v26.0.0/backend/sport-tutor-app/src/main/java/com/sporttutor/ops/Relationships.java) 仍按 V26 归档查阅。
 
 从暂存区导出的干净目录完成三端构建。[常规测试与独立支付复验](./docs/verification/V39独立模拟支付.md)通过 152 项常规测试和双库故障、双实例重放、旧库升级三类专项。32 个主库迁移、隔离恢复和重启通过。[V38 十轮样本](./docs/verification/V38并发与JVM实验.md)离线复算一致。CI 增加双实例支付验收，远端执行结果单独查看。未升级开发实例，未发布生产镜像。AI 另行讨论。
+
+### 2026-12-28 · ST-081 · V40.1 基于源码建立 ADD 图谱
+
+以 V39 业务代码、Maven 模块、表结构和用例为依据，在 [.arch](./.arch/README.md) 维护 14 张 Mermaid 源图，生成 [ADD 图谱](./docs/architecture/ADD架构图谱.md)及本地离线阅读页。区分运行边界、Java 直接引用与共享数据库访问，沿交易和预约主线核对状态、并发、退款、跨库支付和隐私清理。
+
+### 2026-12-28 · ST-082 · V40.2 复杂度审查
+
+[审查记录](./docs/architecture/V40架构与复杂度审查.md)覆盖 10 个子模块、168 个生产 Java 文件。POM 漏掉 2 条已有的直接引用。11 张多模块写入候选表排除本地示例后剩 6 张，已分清业务写入、换钥和审计用途。渠道状态判定、影像写入与改期锁单列为待讨论项，保留现有契约与事务边界。
+
+### 2026-12-28 · ST-083 · V40.3 架构校验与回归
+
+补齐教学依赖会员、资源依赖公共模块的声明，图、POM 和生产字节码均为 25 条直接跨模块依赖。新增 ArchUnit 约束，工作流接入依赖核对、订单 49 个有序状态对、证据路径和阅读页检查。同步 [SPEC](./SPEC.md)、[笔记第 69 章](./docs/learning/体育家教技术学习笔记.md#module40)与[面试 216～223](./docs/learning/技术讨论与模拟面试.md#interview40)。
+
+[本地验证](./docs/verification/V40架构治理验证.md)通过 155 项常规测试和 4 项检查器单测，4 次隔离改错实验均按预期拦截。隔离恢复、独立支付双实例与 V37 旧库升级演练通过。未进行重大架构迁移或远端发布。
+
+### 2026-12-29 · ST-084 · V40 P1.1 统一交易查询
+
+旧工作台通过 [OrderQueries](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/api/OrderQueries.java) 获取订单和退款快照。交易模块保留原工作台 300 条订单、200 条退款、学员联查与后台扁平字段，分页和详情保留授权、游标与按需批量取名。两个读取入口复用 [PaymentChannel](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/payment/PaymentChannel.java)。ArchUnit 限制 Dashboard 直接依赖 Store 或 JDBC。保留模块化单体、现有接口、数据库版本和运行依赖。
+
+### 2026-12-29 · ST-085 · V40 P1.2 收款限制和兼容展示
+
+用旧包复现同一订单 EXCEPTION 后写入 FAIL，最新状态与收款校验结论不同。保留 channel_state 原语义及两种空值，增加 channelState、paymentBlocked、blockReason、channelMessage。新页面优先使用渠道阻断信号，兼容旧响应。模拟支付、实际付款入口与线下收款录入均在订单锁内复查 PAY 任务和未解决凭证。补齐[字段契约](./docs/project/V17订单接口.md#channel-read)、[SPEC](./SPEC.md)、[ADD 渠道图](./docs/architecture/ADD架构图谱.md#channel)、[学习笔记 70](./docs/learning/体育家教技术学习笔记.md#module40-p1)及[面试 224～229](./docs/learning/技术讨论与模拟面试.md#interview40-p1)。
+
+本地三端构建和 160 项常规测试通过，4 项架构工具单测、15 张图与编译依赖、独立模拟支付双实例、V37 旧库升级、隔离恢复与重启均通过。[复验与对照记录](./docs/verification/V40订单渠道投影.md)包含弃用样本原因及复算口径。P2、P3 仍待讨论。
+
+### 2026-12-29 · ST-086 · V40 P1 兼容与性能对照
+
+[对照驱动](./deploy/test-order-projection.ps1)先用旧包生成被遮蔽的凭证，再固定造数会话时区，按 A1、B1、B2、A2 顺序对比。中途按正常账号配额等待，未降低限流约束。每轮保持 301 笔订单、241 笔待付和 60 笔关闭。旧订单字段核对通过，新增约 100 字节每单，20 条分页和 300 条工作台 P95 分别从 20.16、47.80 毫秒升至 22.79、58.64 毫秒。[320 条样本](./docs/verification/performance/v40-p1.csv)和[执行计划解读](./docs/verification/V40订单渠道投影.md)已保留。仅代表本地串行模拟，未进行线上发布。
+
+### 2026-12-29 · ST-087 · V40 P2.1 教学影像业务写入归属
+
+保留上传、读取、删图和家庭授权接口。应用负责限流、格式校验、转码、密钥及审计，[教学契约](./backend/sport-tutor-teaching/src/main/java/com/sporttutor/teaching/api/TeachingMedia.java)承接预检、附图、读取与单删，会员复核写入资格。家庭关闭通过原有契约调用教学清理。教学不引用应用层，入口不直接访问 Store。启动换钥仍由应用按旧密钥版本和非空条件重写，见[职责审查](./docs/architecture/V40架构与复杂度审查.md)及[教学影像图](./docs/architecture/ADD架构图谱.md#photo)。
+
+### 2026-12-29 · ST-088 · V40 P2.2 防止旧上传越过删除和撤销
+
+主库追加 [V40 迁移](./backend/sport-tutor-app/src/main/resources/db/migration/V40__teaching_photo_revision.sql)，增加照片业务版本，不新增表或中间件。预检采集照片和学员版本，图片处理在事务外。写入时锁定并核实当前密钥、家庭和角色权限、学员授权、教练关系。教学按版本更新，成功审计同事务提交。单张删除和家庭停用再开启均使预检通过的旧上传失效。保留客户端接口，冲突提示刷新后自行决定是否重传。详见[接口](./docs/project/V20教学履约与成长档案接口.md#photo)、[SPEC](./SPEC.md)、[学习笔记 71](./docs/learning/体育家教技术学习笔记.md#module40-p2)与[面试 230～236](./docs/learning/技术讨论与模拟面试.md#interview40-p2)。
+
+### 2026-12-29 · ST-089 · V40 P2 新旧包并发对照与故障演练
+
+[隔离实验](./deploy/test-media.ps1)利用 MySQL 等待关系确认预检已结束，在相同时序下复现 P1 单删与空记录关闭再开启后旧上传均返回 200、照片再次出现。保留旧密文原地升级至主库 V40 后，旧照片可读，两种竞争都返回 409 且照片为空。覆盖并发替换、审计插入失败、授权撤销、注销和实际跨进程换钥与删图竞争。常规影像实验加入 CI，旧包对照单独运行。
+
+主备恢复初次因迁移数量固定为 16 而中止。改为核对仓库脚本及主备 Flyway 历史后重跑，33 个迁移、延迟备库拦截、换钥中断续跑及切回通过。三端构建、162 项常规测试、独立支付双实例、隔离恢复和重启通过。4 项图谱工具测试、16 张图、10 个模块、25 条直接依赖和 49 个订单状态组合核对通过。见[完整证据、局限和回退](./docs/verification/V40教学影像治理.md)。未操作开发库或生产环境，P3 改期锁单继续留待讨论。
+
+### 2026-12-29 · ST-090 · V40 P3 前置实验
+
+对照 P2 已验证应用包的生产源码，先在双实例和隔离 MySQL 上控制教练行的释放顺序。整节调课已锁课次，个人改期已锁订单。两者互相等待，MySQL 1213 增加一次，响应为 200 与 503。另一场景在整节调课等待期间有补课加入，旧包两边均成功。另测普通锁超时、候补和审计回滚、退款与改期、签到、延期和冻结次数。第一次采样未对应到事务，已排除。正式复测方法见[实验记录](./docs/verification/V40预约锁治理.md)。
+
+### 2026-12-29 · ST-091 · V40 P3.1 交易资格与锁单契约
+
+预约定义 [BookingTradePolicy](./backend/sport-tutor-booking/src/main/java/com/sporttutor/booking/api/BookingTradePolicy.java)，[交易适配器](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/booking/BookingTradePolicyAdapter.java)加入命令事务，批量核对已付订单，检查已冻结卡的有效期及代课限制。预约写路径不再直接查订单和卡表，Timetable 保留只读候选联查。新增源码边界测试。交易与预约模块单独构建通过。
+
+### 2026-12-29 · ST-092 · V40 P3.2 加锁顺序和两项业务决策
+
+[整节调课](./backend/sport-tutor-booking/src/main/java/com/sporttutor/booking/internal/SlotRescheduler.java)按学员、订单、共享产品、课次及预约加锁。对候选范围复读和锁后检查，名单发生变化返回 409，管理员刷新后重新确认。批量检查时段冲突及写购买人通知。个人改期与补课传原开课时间 expectedStarts，继续接受旧请求。记录数据访问异常的数据库错误号，无服务端自动重试。同步[接口说明](./docs/project/V18预约与课表接口.md#change)、[SPEC](./SPEC.md)、[ADD](./docs/architecture/ADD架构图谱.md#reschedule)、[第 72 章](./docs/learning/体育家教技术学习笔记.md#module40-p3)和[面试 237～244](./docs/learning/技术讨论与模拟面试.md#interview40-p3)。
+
+### 2026-12-29 · ST-093 · V40 P3 并发回归和性能对照
+
+InnoDB 旧包两轮均记录 booking_slot 与 trade_order 等待环。新包两轮均无 1213 增量，带原时间时 200 与 409，旧格式依次成功。名单变化触发重新确认。真实 1205 超时、授权范围内反向改期、候补、授课签到、退款排斥、卡延期、审计及教练通知注入故障均按预期结束。[双实例驱动](./deploy/test-booking-locks.ps1)默认行为回归已接入 CI，旧包对照与性能采样在本机单独执行。
+
+[1,200 条正式样本](./docs/verification/performance/v40-p3.csv)按 A1、B1、B2、A2 采集，单人整节调课 HTTP P95 增加 9.70 ms，20 人及 50 人分别下降 121.45 和 245.47 ms。单轮波动、适用范围及复验见[实验报告](./docs/verification/V40预约锁治理.md)。本地三端构建、164 项常规测试、隔离恢复和重启、影像故障回归、4 项图谱工具测试、17 张图和编译依赖、订单 49 个状态组合均通过。未在开发库或生产环境部署。
+
+### 2026-12-29 · ST-094 · V40 归档与联合验收
+
+归档标签 [v40.0.0](https://github.com/Astar711/SpoetTutor/tree/v40.0.0) 包含架构审查、ADD 图谱与 P1～P3。更新 [README](./README.md)、[文档导航](./docs/README.md)、交接、规范及[V40 升级与复验](./docs/operations/V40升级与复验.md)。保留源图、生成的阅读页及脱敏样本，排除离线页面、Python 缓存、凭据和构建产物。核对 P1 两个历史包的 32 个迁移文件，验证脚本会拒绝含 V40 迁移的包。按暂存区 CSV 复算 P1 和 P3 共 1,520 条样本，P95 与报告一致。
+
+独立构建三端和两个应用包，164 项常规测试、4 项图谱工具测试通过。主库 33 个迁移，隔离恢复用时 9.3 秒，重启通过。另验收 V39 存量照片升级与换钥、双实例调课和独立支付，两实例共 8 笔扣款和 8 张对应课时卡。本机验证包 `artifacts/releases/SportTutor-V40-local.zip` 的 167 个文件均通过清单核验。未升级开发库或部署生产环境。

@@ -8,6 +8,7 @@ import com.sporttutor.member.api.StaffAdministration;
 import com.sporttutor.trade.api.Promotions;
 import com.sporttutor.trade.api.CourseCatalog;
 import com.sporttutor.booking.api.BookingQueries;
+import com.sporttutor.trade.api.OrderQueries;
 import com.sporttutor.trade.api.PassQueries;
 import com.sporttutor.finance.api.FinanceQueries;
 import com.sporttutor.teaching.api.TeachingQueries;
@@ -24,7 +25,7 @@ public class Dashboard {
   private final SupportReader support;
   private final OperationsReader operations;
   private final FamilyProfiles families;
-  private final Store db;
+  private final OrderQueries orders;
   private final BookingQueries booking;
   private final PassQueries passes;
   private final FinanceQueries accounts;
@@ -32,10 +33,8 @@ public class Dashboard {
   private final WorkspaceQueries queries;
   private final ResourceDirectory resources;
 
-
-
   public Dashboard(
-      Store db,
+      OrderQueries orders,
       FamilyProfiles families,
       SupportReader support,
       OperationsReader operations,
@@ -49,7 +48,7 @@ public class Dashboard {
       WorkspaceQueries queries,
       ResourceDirectory resources) {
 
-    this.db = db;
+    this.orders = orders;
     this.families = families;
     this.support = support;
     this.operations = operations;
@@ -72,7 +71,6 @@ public class Dashboard {
         teacher = a.is("COACH"),
         site = a.is("CAMPUS"),
         finance = a.is("FINANCE");
-    long uid = a.uid();
     data.putAll(staff.snapshot(a));
     if (a.root()) {
       queries.closures(a, data);
@@ -95,31 +93,7 @@ public class Dashboard {
       if (a.can("scheduleRead")) queries.requests(a, data);
     }
     if (includeTrade && (student || admin || finance) && a.can("tradeRead")) {
-      String scope = student ? " where o.buyer=" + uid : "";
-      data.put(
-          "orders",
-          db.projection(
-              "select"
-                  + " o.id,o.buyer,o.code,o.title,o.total,o.offer_id,o.early_discount,o.venue_fee,o.discount,o.refunded,o.state,o.expires,o.created_at,o.cancel_hours,c.name"
-                  + " student,o.review_reason,coalesce((select if(t.state='REVIEW','EXCEPTION','REMOTE_WAIT')"
-                  + " from trade_channel_task t where t.reference_id=concat('PAY-',o.id)"
-                  + " and t.state in ('NEW','CHECK','REVIEW')), (select m.state from trade_mock_channel m where"
-                  + " m.order_id=o.id order by m.id desc limit 1)) channel_state"
-                  + (student
-                      ? ""
-                      : ",o.proof,o.offline_by,o.needs_check,o.offline_method,o.check_note,o.reviewed_by")
-                  + " from trade_order o join member_child c on c.id=o.child"
-                  + scope
-                  + " order by o.id desc limit 300"));
-      data.put(
-          "refunds",
-          db.rows(
-              "select"
-                  + " r.id,r.order_id,r.amount,r.attended,r.units,r.reason,r.state,r.created_at,r.decision_note,o.title"
-                  + (student ? "" : ",r.proof,r.method,r.payout_by,r.verified_by,r.requested_by")
-                  + " from trade_refund r join trade_order o on o.id=r.order_id"
-                  + scope
-                  + " order by r.id desc limit 200"));
+      data.putAll(orders.snapshot(a));
     }
     if (includeFinance && (admin || finance || teacher)
         && (a.can("payrollRead") || a.can("financeRead"))) data.putAll(accounts.snapshot(a));

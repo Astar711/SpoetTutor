@@ -1,0 +1,19 @@
+%% title 个人改期与整节调课的锁顺序
+%% note 图中省略命令幂等与账号锁。先确定候选范围，锁学员、订单和课次后再确认操作依据。多行按主键升序访问。交易适配器在调用方事务里工作，时间变化或名单不符要重新确认。通知、候补、审计及业务修改同事务回滚。
+%% evidence BookingCommandController.java CommandExecutor.java EntryChanges.java SlotRescheduler.java BookingTradePolicy.java BookingTradePolicyAdapter.java ResourceCalendar.java SeatInventory.java ExtensionService.java frontend/tests/booking-locks.mjs
+flowchart TD
+    Move["个人改期或补课，读原预约"] --> Child["锁学员，多个按编号升序"]
+    Shift["整节调课，验校区与名单"] --> Child
+    Child --> Order["交易锁单并校验已付状态"]
+    Order --> M["个人按编号锁原课和目标课"]
+    Order --> S["整节共享读产品再锁课次"]
+    M --> Source{"原预约和时间仍一致？"}
+    S --> Roster{"课次和名单仍一致？"}
+    Source -->|是| Seat["复核期限、卡、名额和冲突"]
+    Source -->|否| Reject["回滚，提示刷新后确认"]
+    Roster -->|否| Reject
+    Roster -->|是| Class["复核权益、资源及学员冲突"]
+    Seat --> Personal["变更预约，按需递补候补"]
+    Class --> Whole["调课、改候补时限并通知"]
+    Personal --> Audit["记录结果和审计后提交"]
+    Whole --> Audit

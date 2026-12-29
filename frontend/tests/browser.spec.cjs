@@ -486,7 +486,13 @@ test("V18 家庭查找课程、候补确认、支付后改期，课表按实际�
   await expect(board.locator(".available")).toHaveCount(1);
   await board.locator(".available").first().click();
   await expect(page.locator(".panel")).toContainText("2086-01-06");
+  const submitted = page.waitForRequest(
+    (r) => r.url().endsWith("/move") && r.method() === "POST",
+  );
   await click(page, "确认");
+  expect((await submitted).postDataJSON().expectedStarts).toMatch(
+    /^2086-01-05[T ]/,
+  );
   await expect(board).toContainText("2086-01-06");
   const stored = await page.request.get(
     "/api/v1/booking/entries?child=" + current.child,
@@ -858,7 +864,9 @@ test("V29 快速切页丢弃过期响应，首页不加载旧聚合接口", asyn
   await first;
   await click(page, "订单");
   await expect(page.locator(".headline")).toHaveText("订单");
-  const finished = page.waitForResponse("**/workspace?section=ROSTER&paged=true");
+  const finished = page.waitForResponse(
+    "**/workspace?section=ROSTER&paged=true",
+  );
   resume();
   await finished;
   await click(page, "退款");

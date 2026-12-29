@@ -1,0 +1,15 @@
+%% title 退款的三条确认路径
+%% note 画的是退款申请的业务路径。退款处理期间订单保持退款中。线下复核和渠道确认在同一事务内临时回到待审再完成，撤回也会复用驳回处理。确认前保留退卡预占。确认时验证原收款，核对失败则整个本地事务回滚。
+%% evidence RefundService.java Reservations.java PassLedger.java RemoteJournal.java LedgerPostings.java deploy/payment/verify.mjs
+flowchart TD
+    Ask["申请，锁原单并重算金额"] --> Request["待审核 REQUEST"]
+    Request -->|本人撤回或审核驳回| Restore["恢复订单、拼课资格或卡余额"]
+    Request -->|线下收款，批准| Payout["待打款 PAYOUT"]
+    Payout -->|经办登记凭证| Verify["待复核 VERIFY"]
+    Verify -->|另一人核实| Finish["确认退款，写负向流水"]
+    Request -->|独立渠道正额，批准| Sending["原路待确认 SENDING"]
+    Sending -->|核对回调或查单| Finish
+    Request -->|同库模拟或无需外部退回| Finish
+    Finish -->|整退| Full["订单已退"]
+    Finish -->|部分退卡| Paid["订单仍已付"]
+    Finish -->|已出勤退班| Partial["订单部分退班"]

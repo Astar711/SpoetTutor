@@ -1,0 +1,18 @@
+%% title 订单状态如何改变
+%% note 状态名对应订单领域枚举。箭头列出允许迁移，具体动作还要通过权限、金额和时间检查。线下复核过期关闭时仍要核查实际收款。卡部分退回但未整卡退完时，订单回到已付。已有出勤的固定班中途退班才进入部分退班终态。
+%% evidence OrderState.java OrderLifecycle.java PaymentService.java RefundService.java OrderRulesTest.java
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> REVIEW : 提交线下凭证
+    REVIEW --> PENDING : 驳回凭证
+    REVIEW --> PAID : 另一人复核通过
+    REVIEW --> CLOSED : 到期或拼课解散
+    PENDING --> PAID : 零元或收款确认
+    PENDING --> CLOSED : 取消、到期或解散
+    PAID --> REFUNDING : 申请或触发退款
+    REFUNDING --> PAID : 撤回、驳回或部分退卡
+    REFUNDING --> PARTIAL : 已有出勤后退班
+    REFUNDING --> REFUNDED : 完整退回
+    CLOSED --> [*]
+    PARTIAL --> [*]
+    REFUNDED --> [*]

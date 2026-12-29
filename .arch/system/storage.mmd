@@ -1,0 +1,15 @@
+%% title 跨模块读写与行锁
+%% note 选取交易、预约、教学和会员的真实访问路径。实线表示在当前模块可定位的直接写入，虚线表示跨域读取或加锁。交易通过预约接口占位，预约通过本模块定义的契约请交易锁单。改期候选保留只读联查。教学负责照片业务写入，会员负责授权，应用仅在换钥时直接重写存量密文。图只标出所审查的路径，完整候选可用静态审查脚本复算。
+%% evidence CheckoutService.java OrderLifecycle.java EntryChanges.java SlotRescheduler.java BookingTradePolicy.java BookingTradePolicyAdapter.java Timetable.java Reservations.java RefundService.java PhotoStorage.java TeachingMediaService.java PhotoAuthorization.java Privacy.java FamilyMediaAdapter.java Closure.java deploy/architecture/audit.py
+flowchart LR
+    Trade["交易"] --> Order[("订单与卡")]
+    Trade -.->|退订试算读取或锁定| Entry[("预约和课次")]
+    Booking["预约"] --> Entry
+    Booking -.->|候选课次只读联查| Order
+    Booking -.->|交易适配器在原事务锁单并复核权益| Trade
+    Member["会员"] --> Account[("账号与学员")]
+    App["应用协调"] -->|冻结账号、换钥| Account
+    App -->|地点换钥| Entry
+    App -->|仅在启动换钥时重写非空密文| Photo[("教学记录")]
+    Teaching["教学"] -->|记录维护、附图、删图与撤销清理| Photo
+    Teaching -.->|出勤及教练附图前加锁| Entry

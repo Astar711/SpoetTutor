@@ -8,3 +8,7 @@ deploy/jvm/*.mjs text eol=lf
 deploy/jvm/*.java text eol=lf
 docs/verification/performance/jvm38/*.json text eol=lf
 docs/verification/performance/jvm38/*.csv text eol=lf
+# Keep the Mermaid sources, generated reading page and benchmark samples stable across platforms.
+.arch/**/*.mmd text eol=lf
+docs/architecture/ADD架构图谱.md text eol=lf
+docs/verification/performance/v40-*.csv text eol=lf

@@ -1,0 +1,24 @@
+%% title 预约记录与出勤纠错
+%% note 画的是一条学员预约的状态。拼课的 WAIT 已支付并等待成团，私教候补在另一张表，获邀不会扣卡。私教改期只更换课次。固定班补课另建一条 BOOKED 记录，取消补课时撤销新记录并恢复原记录的请假资格。纠错要核对修订号，缺勤改完课不重复扣卡。
+%% evidence SeatInventory.java Waitlist.java Reservations.java EntryChanges.java Attendance.java AttendanceService.java
+stateDiagram-v2
+    [*] --> HOLD : 普通下单占位
+    [*] --> BOOKED : 新增补课
+    HOLD --> BOOKED : 私教或固定班收款
+    HOLD --> WAIT : 拼课支付
+    WAIT --> BOOKED : 已成团或达到门槛
+    WAIT --> PAUSED : 申请退款
+    PAUSED --> WAIT : 撤回或驳回后重新判断成团
+    BOOKED --> LEAVE : 固定班请假
+    LEAVE --> MOVED : 生成补课
+    MOVED --> LEAVE : 取消补课
+    BOOKED --> PRESENT : 签到
+    PRESENT --> BOOKED : 撤销误签到
+    PRESENT --> DONE : 完课
+    BOOKED --> ABSENT : 缺勤
+    ABSENT --> DONE : 缺勤纠错
+    HOLD --> CANCEL : 已关单
+    BOOKED --> CANCEL : 退订或取消补课
+    PAUSED --> CANCEL : 退款成功
+    WAIT --> CANCEL : 释放等待名额
+    LEAVE --> CANCEL : 取消剩余课次

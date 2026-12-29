@@ -1,0 +1,19 @@
+%% title 谁持有订单、席位与次数
+%% note 连线表示业务关系。购卡订单和持卡上课的订单是两笔交易。售卡不占课次，约课可以另付教练或场地差额。收款、发卡与教学履约分时发生。拼课等成团与私教候补分别记录。
+%% evidence OrderRepository.java CheckoutService.java PassLedger.java SeatInventory.java Reservations.java Waitlist.java AttendanceService.java LessonEarnings.java
+flowchart LR
+    Family["学员家庭"] --> Student["学员"]
+    Student --> Origin["购卡订单"]
+    Origin -->|支付后发行| Card["课时卡"]
+    Student --> Lesson["约课订单"]
+    Lesson -->|成交快照| Offer["产品与优惠"]
+    Lesson -->|一个或多个| Seat["学员预约"]
+    Card -->|单次私教可冻结一次| Seat
+    Seat --> Slot["课次"]
+    Slot --> Resources["校区、教练与场地"]
+    Seat -->|出勤与反馈| Service["教学履约"]
+    Service -->|完课| Earnings["课酬与提成"]
+    Origin --> Cash["收退款流水"]
+    Lesson --> Cash
+    Student -->|单次私教| Watch["候补邀请"]
+    Watch -->|获邀后仍需下单| Lesson

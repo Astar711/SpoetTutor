@@ -1,36 +1,28 @@
 package com.sporttutor.ops;
 
 import com.sporttutor.core.*;
+import com.sporttutor.teaching.api.TeachingMedia;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class PhotoStorage {
   private final Store db;
   private final Privacy privacy;
+  private final TeachingMedia media;
 
-  public PhotoStorage(Store db, Privacy privacy) {
+  public PhotoStorage(Store db, Privacy privacy, TeachingMedia media) {
+    this.media = media;
     this.db = db;
     this.privacy = privacy;
   }
 
-  @org.springframework.transaction.annotation.Transactional
-  public void attach(Actor a, long child, long record, byte[] encrypted) {
+  @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 10)
+  public void attach(Actor actor, TeachingMedia.Upload upload, byte[] encrypted) {
     privacy.requireCurrentKey();
-    var c = db.one("select parent,media_blocked from member_child where id=? for update", child);
-    db.requireActiveFamily(c.id("parent"));
-    Fault.check(!c.yes("media_blocked"), "家庭已停用影像功能");
-    Fault.check(
-        db.run(
-                "update teaching_record set photo=?,protected_photo=? where id=? and child=? and"
-                    + " author=?",
-                encrypted,
-                privacy.version(),
-                record,
-                child,
-                a.uid())
-            == 1,
-        "记录已变化");
-    audit(a, "photoWrite", record);
+    media.attach(actor, upload, encrypted, privacy.version());
+    audit(actor, "photoWrite", upload.record());
   }
 
   public void audit(Actor a, String action, long id) {

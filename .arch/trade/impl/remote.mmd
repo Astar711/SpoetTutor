@@ -1,0 +1,34 @@
+%% title 查单、回调与迟到扣款
+%% note 仅限独立模拟支付。主库、模拟账本分别提交。受理不能当成到账。每次传输重新签名，自动重试沿用同一业务号。主动查单与回调共用落账事务。图中查单结果和异步回调可能任意先后到达。
+%% evidence ChannelPump.java RemoteJournal.java ChannelTasks.java ChannelLedger.java ChannelEndpoint.java ChannelWire.java ChannelController.java
+sequenceDiagram
+    participant O as 订单命令
+    participant B as 主库事务
+    participant W as 渠道工作线程
+    participant P as 模拟服务与独立账本
+    O->>B: 锁单，记录扣款意图
+    B-->>O: 提交后返回已受理
+    W->>B: 短事务领取，记录租约
+    B-->>W: 释放锁与数据库连接
+    W->>P: 按原业务号查单
+    alt 找到匹配流水
+        W->>B: 进入统一确认
+    else 未找到且本次允许发起
+        W->>P: 原号提交
+        P->>P: 去重，独立提交
+        opt 签名回调到达
+            P-->>B: 验签防重放，进入统一确认
+        end
+    else 仅查询、冲突或通信异常
+        W->>B: 依租约延后或转核查
+    end
+    opt 有确认结果
+        B->>B: 锁订单再锁任务，校验归属和金额
+        alt 已确认
+            B->>B: 不重复入账
+        else 仍然可付款
+            B->>B: 收款、权益或预约、事件与任务完成一起提交
+        else 关单或已过期
+            B->>B: 生成独立冲回任务，不发卡
+        end
+    end

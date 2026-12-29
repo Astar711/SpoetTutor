@@ -35,15 +35,6 @@ public class GrowthService {
         scale);
   }
 
-  public long deletePhoto(Actor actor, long id) {
-    actor.require("STUDENT");
-    var record = db.one("select child from teaching_record where id=?", id);
-    db.child(actor, record.id("child"));
-    check(db.run("update teaching_record set photo=null where id=? and photo is not null", id) == 1,
-        "影像已删除");
-    return id;
-  }
-
   public long record(Actor a, Fields f) {
     access.writer(a, f.id("child"));
     String kind = f.choice("kind", "PLAN", "TEST", "TRAIN", "REPORT");

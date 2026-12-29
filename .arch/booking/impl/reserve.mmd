@@ -1,0 +1,23 @@
+%% title 最后一个名额如何分配
+%% note 展示持卡预约单次私教。锁保护持续到命令事务结束。预览不会为用户保留名额。候补只提供购买优先权。下单失败时，已写入的候补变更、订单、占位和冻结一起回滚。固定班按课次编号顺序锁定整组。
+%% evidence CommandExecutor.java CheckoutService.java Store.java SeatInventory.java Waitlist.java PassLedger.java frontend/tests/api.mjs
+sequenceDiagram
+    participant C as 下单命令
+    participant O as 交易
+    participant B as 预约
+    participant P as 卡账本
+    C->>O: 进入写事务，确认命令未执行
+    O->>O: 锁定学员，核对归属和产品
+    O->>B: 按课次编号锁定系列
+    B->>B: 重查容量、候补优先权与学员时间
+    alt 不满足预约条件
+        B-->>C: 失败并回滚
+    else 可以预约
+        B-->>O: 返回可用课次
+        O->>P: 锁卡并复查适用条件及余额
+        O->>O: 重算价格并校验用户确认额
+        O->>O: 保存订单和成交条件
+        O->>B: 新建占位
+        O->>P: 冻结一次，写余额日志
+        O-->>C: 如零元则确认，命令结果和审计一并提交
+    end

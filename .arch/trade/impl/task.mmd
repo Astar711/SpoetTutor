@@ -1,0 +1,14 @@
+%% title 渠道任务的恢复边界
+%% note 任务覆盖扣款、退款和冲回。任务的 REVIEW 表示待核查，与订单的线下复核无关。半开探测未拿到租约时要释放探测资格。人工重查只查原号，即使查无记录也不发起付款。核查中的任务仍可接受匹配回执。冲回有自己的任务和业务号。
+%% evidence RemoteJournal.java ChannelBreaker.java ChannelPump.java ChannelTest.java deploy/payment/verify.mjs
+stateDiagram-v2
+    [*] --> NEW
+    NEW --> CANCELLED : 首次领取前已不可扣款
+    NEW --> CHECK : 记录租约与尝试
+    CHECK --> CHECK : 等待回调、延后重试或租约接管
+    CHECK --> REVIEW : 冲突、次数耗尽或人工查无结果
+    REVIEW --> CHECK : 根管理员带原因重查
+    REVIEW --> DONE : 匹配回执确认
+    CHECK --> DONE : 回调或主动查单确认
+    DONE --> [*]
+    CANCELLED --> [*]

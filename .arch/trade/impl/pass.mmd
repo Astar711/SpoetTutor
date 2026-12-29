@@ -1,0 +1,11 @@
+%% title 一次权益的去向
+%% note 箭头表示次数在余额分区间的转移，同一张卡可同时有多个非零分区。五项非负且相加恒等于发行次数。卡已过期或条件不匹配时，即使有余额也不能约课。余额条件更新与日志同事务，延期审批只改变有效期。
+%% evidence PassBalance.java PassLedger.java ExtensionService.java PassBalanceTest.java AttendanceService.java
+flowchart LR
+    Issued["发卡"] --> Available["可用"]
+    Available -->|持卡预约| Frozen["预约冻结"]
+    Frozen -->|取消或到期释放订单| Available
+    Frozen -->|完课或缺勤| Used["已核销"]
+    Available -->|申请退卡| Reserved["退款预占"]
+    Reserved -->|驳回或撤回| Available
+    Reserved -->|退款确认| Returned["已退回"]

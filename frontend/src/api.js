@@ -1,3 +1,5 @@
+import { uploadMessage } from "./teaching";
+
 export const base = (import.meta.env.VITE_API || "") + "/api/v1/";
 export const locked = import.meta.env.VITE_ROLE || "";
 let token = uni.getStorageSync("sport-token");
@@ -54,10 +56,7 @@ export function image(id, upload) {
           success(result) {
             uni.showToast({
               icon: "none",
-              title:
-                result.statusCode === 200
-                  ? "图片已保存，刷新后查看"
-                  : "请选择小于 2 MB 的图片",
+              title: uploadMessage(result.statusCode, result.data),
             });
           },
           fail() {

@@ -69,7 +69,8 @@ const product = async (options) =>
 const date = (offset = 0) =>
   new Date(Date.now() + 8 * 3600000 + offset).toISOString().slice(0, 19);
 // Reserve a minute for fixture setup in addition to the full 15-minute lesson.
-const lessonCrossesMidnight = () => date().slice(0, 10) !== date(16 * 60000).slice(0, 10);
+const lessonCrossesMidnight = () =>
+  date().slice(0, 10) !== date(16 * 60000).slice(0, 10);
 // The legacy list truncates at 600 rows. Find a free block even on a well-used QA volume.
 let baseDays = 200;
 for (; baseDays < 50000; baseDays += 165) {
@@ -891,11 +892,80 @@ test("offline reject, independent payout and second person verification", async 
   assert.equal(d.orders.find((x) => x.id === o.id).refunded, 150);
   assert.ok(!d.refunds.find((x) => x.id === r.id).proof);
 });
+// Compare each representation independently. Legacy null and typed "" are intentional.
+async function checkOrderChannel(
+  id,
+  legacy,
+  state,
+  reason = null,
+  auth = a.auth,
+) {
+  const snapshot = (await view(auth)).orders.find((row) => row.id === id);
+  const page = await call("orders?orderId=" + id, null, auth);
+  const detail = await call("orders/" + id, null, auth);
+  assert.equal(page.items.length, 1);
+  assert.deepEqual(page.items[0], detail.order);
+  assert.equal(snapshot.channel_state, legacy);
+  assert.equal(detail.order.channel_state, legacy ?? "");
+  for (const row of [snapshot, detail.order]) {
+    assert.equal(row.channelState, state);
+    assert.equal(row.paymentBlocked, reason !== null);
+    assert.equal(row.blockReason, reason);
+    assert.equal(row.channelMessage, detail.order.channelMessage);
+    if (reason) assert.ok(row.channelMessage);
+    assert.ok(
+      !("pay_task" in row || "last_receipt" in row || "open_receipt" in row),
+    );
+  }
+  return snapshot;
+}
+
+test("V40 P1 | channel compatibility, actor scope and payment guards", async () => {
+  const { id } = await order(a, pack, null, { expected: 1300 });
+  const old = await checkOrderChannel(id, null, null);
+  assert.equal(old.buyer, a.uid);
+  assert.ok(!("proof" in old || "offline_by" in old));
+  for (const auth of [admin, finance]) {
+    const staff = await checkOrderChannel(id, null, null, null, auth);
+    assert.ok("proof" in staff && "offline_by" in staff);
+  }
+  assert.ok(!(await view(b.auth)).orders.some((x) => x.id === id));
+  assert.equal(
+    (await call("orders?orderId=" + id, null, b.auth)).items.length,
+    0,
+  );
+  await call("orders/" + id, null, b.auth, 404);
+  assert.ok(!("orders" in (await view(coach))));
+  await call("orders", null, coach, 403);
+  const path = "orders/" + id;
+  await call(path + "/simulations", { scenario: "FAIL" }, a.auth);
+  await checkOrderChannel(id, "FAIL", "FAIL");
+  const receipt = await call(
+    path + "/simulations",
+    { scenario: "MISMATCH" },
+    a.auth,
+  );
+  await cmd(finance, "settle", { id: receipt.id });
+  await checkOrderChannel(id, "EXCEPTION", "EXCEPTION", "PAYMENT_REVIEW");
+  await call(path + "/simulations", { scenario: "FAIL" }, a.auth, 409);
+  await call(path + "/payments", {}, a.auth, 409);
+  await call(
+    path + "/receipts",
+    { amount: 1300, proof: "pending", method: "CASH" },
+    admin,
+    409,
+  );
+  await cmd(finance, "settle", { id: receipt.id, reason: "核查后冲回" });
+  await checkOrderChannel(id, "REVERSED", "REVERSED");
+  await call(path + "/cancel", {}, a.auth);
+});
+
 test("offline channel, lost callback, duplicate settlement, anomaly and late refund", async () => {
   const purchase = () => order(a, pack, null, { expected: 1300 });
   const o = await purchase();
   await cmd(a.auth, "simulate", { id: o.id, scenario: "FAIL" });
   const success = await cmd(a.auth, "simulate", { id: o.id, scenario: "LOST" });
+  await checkOrderChannel(o.id, "CAPTURED", "CAPTURED", "PAYMENT_CONFIRMING");
   await cmd(a.auth, "settle", { id: success.id }, 403);
   await cmd(a.auth, "pay", { id: o.id }, 409);
   const late = await purchase();
@@ -2434,6 +2504,12 @@ test("V18 | scoped lists, strict dates, compound cursors, timetable and legacy r
   const other = await slot(p, 109, { capacity: 4 });
   const candidates = (await call(e + "/alternatives", null, a.auth)).items;
   assert.ok(candidates.some((s) => s.id === other));
+  await call(
+    e + "/makeup",
+    { slot: other, source: id, expectedStarts: "2080-01-01T00:00" },
+    a.auth,
+    409,
+  );
   const replacement = await call(
     e + "/makeup",
     { slot: other, source: id },
@@ -2492,7 +2568,23 @@ test("V18 | waitlist rejoin goes to tail, failed checkout preserves invitation, 
       (v) => v.id === target,
     ),
   );
-  await call(path + "/move", { source: s, slot: target }, c.auth);
+  await call(
+    path + "/move",
+    { source: s, slot: target, expectedStarts: "2080-01-01T00:00" },
+    c.auth,
+    409,
+  );
+  await call(
+    path + "/move",
+    { source: s, slot: target, expectedStarts: "bad" },
+    c.auth,
+    400,
+  );
+  await call(
+    path + "/move",
+    { source: s, slot: target, expectedStarts: e.starts },
+    c.auth,
+  );
   await call(path + "/move", { source: s, slot: s }, c.auth, 409);
   assert.equal(await state(b, old), "OFFER");
   await call(withdraw(old), {}, b.auth);

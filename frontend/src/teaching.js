@@ -77,3 +77,27 @@ export function teachingPath(collection, { q = "", type = "" }, cursor) {
     );
   return "teaching/" + collection + "?" + args.join("&");
 }
+
+// uni.uploadFile returns a string on some clients. Never display an HTML proxy error.
+export function uploadMessage(status, data) {
+  if (status === 200) return "图片已保存，刷新后查看";
+  if (status === 413) return "请选择不超过 2 MB 的图片";
+  if (status === 401) return "登录已失效，请重新登录";
+  if (status === 403) return "当前无权为该记录附图";
+  if (status === 404) return "记录已不可用，请刷新";
+  if (status === 429) return "图片处理繁忙或上传过于频繁，请稍后重试";
+  if (status === 503) return "服务暂时不可用，请稍后重试";
+  if (status === 400 || status === 409) {
+    try {
+      const error = typeof data === "string" ? JSON.parse(data) : data;
+      if (typeof error?.message === "string" && error.message.trim())
+        return error.message;
+    } catch {
+      // A gateway may respond without the application error envelope.
+    }
+    return status === 409
+      ? "记录已变化，请刷新后重新上传"
+      : "请选择有效的 JPG 或 PNG 图片";
+  }
+  return "上传未成功，请稍后重试";
+}

@@ -36,16 +36,17 @@ application-*.local.*
 *.rdb
 *.aof
 
-# 运行日志、历史交付件、原始压测和诊断输出
+# 本机运行记录、交付件、离线 ADD 页面与实验原始输出
+# .arch/ 源图、docs/architecture/ 阅读页和 docs/verification/ 复算样本随源码提交
 /logs/
 /artifacts/
 /release/
 /验证记录/
+/SportTutor-ADD.html
 *.log
 *.log.*
 *.pid
 # JVM 崩溃转储、Flight Recorder 与诊断附件
-# docs/verification/performance/jvm38 中的 JSON 和 CSV 是复算样本
 *.hprof
 *.jfr
 *.jfr.part
@@ -75,8 +76,16 @@ playwright/.cache/
 frontend/.vite/
 frontend/unpackage/
 coverage/
+
+# ADD 检查器的本地 Python 环境、测试缓存及覆盖率数据
+.venv/
 __pycache__/
 *.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
 # 开发工具和操作系统
 .idea/

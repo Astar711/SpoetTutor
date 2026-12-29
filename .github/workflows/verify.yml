@@ -36,10 +36,18 @@ jobs:
         working-directory: frontend
       - run: sh mvnw -B -ntp clean verify
         working-directory: backend
+      - name: Check ADD diagrams against Maven and compiled classes
+        run: |
+          python3 -m unittest discover -s deploy/architecture
+          python3 deploy/architecture/model.py --compiled
       - run: npm audit --audit-level=high
         working-directory: frontend
       - name: Isolated migration, API, Chrome, restore and restart
         run: pwsh -NoProfile -File deploy/test-release.ps1
+      - name: Verify booking lock order and rollback across two instances
+        run: pwsh -NoProfile -File deploy/test-booking-locks.ps1
+      - name: Verify teaching photo races, rollback and key rotation
+        run: pwsh -NoProfile -File deploy/test-media.ps1
       - name: Verify independent payment stores, callbacks and two-instance recovery
         run: pwsh -NoProfile -File deploy/test-payment.ps1 -WithPeer
       - name: Verify alerts and build the runtime image

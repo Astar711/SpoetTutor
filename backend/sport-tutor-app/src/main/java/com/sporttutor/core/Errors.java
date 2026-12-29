@@ -28,9 +28,12 @@ public class Errors {
     if (problem.status >= 500)
       LoggerFactory.getLogger(Errors.class)
           .error(
-              "trace={} exception={} at={}",
+              "trace={} exception={} dbError={} at={}",
               MDC.get("trace"),
               ex.getClass().getName(),
+              ex instanceof DataAccessException failure
+                      && failure.getMostSpecificCause() instanceof java.sql.SQLException error
+                  ? error.getErrorCode() : null,
               java.util.Arrays.stream(ex.getStackTrace()).limit(6).toList());
     var response = ResponseEntity.status(problem.status);
     if (problem.status == 429) response.header("Retry-After", "60");

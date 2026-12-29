@@ -45,6 +45,21 @@ const login = (login, role) =>
 const admin = await login("admin", "ADMIN");
 const family = await login("parent", "STUDENT");
 const detail = (id) => api("orders/" + id, family);
+async function checkProjection(id, state, reason) {
+  const dashboard = await api("dashboard", family);
+  const page = await api("orders?orderId=" + id, family);
+  for (const row of [
+    dashboard.orders.find((x) => x.id === String(id)),
+    page.items[0],
+    (await detail(id)).order,
+  ]) {
+    assert.equal(row.channel_state, state);
+    assert.equal(row.channelState, state);
+    assert.equal(row.paymentBlocked, true);
+    assert.equal(row.blockReason, reason);
+    assert.ok(row.channelMessage && !row.channelMessage.includes("金额差异"));
+  }
+}
 async function eventually(check, label) {
   for (let i = 0; i < 100; i++) {
     if (await check()) return;
@@ -153,7 +168,7 @@ if (mode === "normal") {
 } else if (mode === "outage") {
   await create(2);
   await wait(1800);
-  assert.equal((await detail(2)).order.channel_state, "REMOTE_WAIT");
+  await checkProjection(2, "REMOTE_WAIT", "PAYMENT_CONFIRMING");
   await api("orders/2/payments", family, {}, 409);
   await api(
     "commands/offline",
@@ -207,7 +222,7 @@ if (mode === "normal") {
   await Promise.all([retry(), retry()]);
   await eventually(needsReview, "mismatch still held");
   const order = await detail(4);
-  assert.equal(order.order.channel_state, "EXCEPTION");
+  await checkProjection(4, "EXCEPTION", "PAYMENT_REVIEW");
   assert.ok(!order.card && !order.payment);
   await create(5, false);
 } else if (mode === "missing") {

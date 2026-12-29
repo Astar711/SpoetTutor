@@ -2,9 +2,9 @@ package com.sporttutor.booking.internal;
 
 import static com.sporttutor.core.Fault.*;
 
+import com.sporttutor.booking.api.BookingTradePolicy;
 import com.sporttutor.core.*;
 import java.time.LocalDateTime;
-import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,8 +16,10 @@ public class PlanningService {
   private final Store db;
   private final FieldProtector privacy;
   private final ResourceCalendar calendar;
+  private final BookingTradePolicy trade;
 
-  public PlanningService(Store db, FieldProtector privacy, ResourceCalendar calendar) {
+  public PlanningService(Store db, FieldProtector privacy, ResourceCalendar calendar, BookingTradePolicy trade) {
+    this.trade = trade;
     this.db = db;
     this.privacy = privacy;
     this.calendar = calendar;
@@ -196,58 +198,6 @@ public class PlanningService {
     return id;
   }
 
-  public long reschedule(Actor a, Fields f) {
-    a.require("ADMIN", "CAMPUS");
-    var s =
-        db.one(
-            "select s.*,p.duration from booking_slot s join course_product p on p.id=s.product"
-                + " where s.id=? for update",
-            f.id());
-    a.scope(s.id("campus"));
-    var start = f.time("starts");
-    var end = start.plusMinutes(s.i("duration"));
-    String reason = f.text("reason", 120);
-    check(
-        start.isAfter(LocalDateTime.now())
-            && s.time("starts").isAfter(LocalDateTime.now())
-            && !s.s("status").equals("VOID")
-            && (s.get("deadline") == null || s.time("deadline").isBefore(start)),
-        "需选择有效未来课次，且不能早于成团截止时间");
-    calendar.available(s.id("coach"), s.ref("venue"), start, end, s.id(), s.i("capacity"), s.id("product"));
-    for (var row :
-        db.rows(
-            "select b.*,o.state payment,o.buyer,p.expires from booking_entry b join trade_order o"
-                + " on o.id=b.order_id left join trade_pass p on p.id=b.pass_id where slot=? and"
-                + " b.state not in ('CANCEL','MOVED','LEAVE') order by b.child for update",
-            s.id())) {
-      var e = new Fields(row);
-      check(
-          e.s("payment").equals("PAID") && Set.of("BOOKED", "WAIT").contains(e.s("state")),
-          "请先处理未收款、退款或签到记录");
-      check(e.ref("pass_id") == null || e.time("expires").isAfter(start), "课时卡将过期");
-      db.one("select id from member_child where id=? for update", e.id("child"));
-      check(
-          db.count(
-                  "select count(*) from booking_entry b join booking_slot s on b.slot=s.id where"
-                      + " b.child=? and b.id<>? and b.state not in ('CANCEL','MOVED','LEAVE') and"
-                      + " s.starts<? and s.ends>?",
-                  e.id("child"),
-                  e.id(),
-                  end,
-                  start)
-              == 0,
-          "存在学员时间冲突");
-      db.notifyUser(e.id("buyer"), "课次调整至 " + start + "，原因 " + reason);
-    }
-    db.run("update booking_slot set starts=?,ends=? where id=?", start, end, s.id());
-    db.run("update booking_watch set expires=least(expires,?) where slot=? and state='OFFER'",
-        start, s.id());
-    db.run("insert into ops_event(recipient,body) select distinct owner,? from booking_watch"
-        + " where slot=? and state in ('WAIT','OFFER')", "候补课次已调整至 " + start, s.id());
-    db.notifyUser(s.id("coach"), "课次调整至 " + start + "，原因 " + reason);
-    return s.id();
-  }
-
   public long substitute(Actor a, Fields f) {
     a.require("ADMIN", "CAMPUS");
     a.scope(
@@ -255,14 +205,7 @@ public class PlanningService {
     var s = db.one("select * from booking_slot where id=? for update", f.id());
     a.scope(s.id("campus"));
     check(!s.s("status").equals("VOID"), "课次已取消");
-    check(
-        s.time("starts").isAfter(LocalDateTime.now())
-            && db.count(
-                    "select count(*) from booking_entry b join trade_pass p on b.pass_id=p.id"
-                        + " where b.slot=? and b.state<>'CANCEL' and p.coach is not null",
-                    s.id())
-                == 0,
-        "已开课或存在指定教练权益");
+    check(s.time("starts").isAfter(LocalDateTime.now()), "已开课");
     check(
         db.count(
                 "select count(*) from booking_entry where slot=? and state in"
@@ -278,16 +221,13 @@ public class PlanningService {
         s.id(),
         s.i("capacity"),
         s.id("product"));
-    check(
-        db.count(
-                "select count(*) from booking_entry b join trade_pass p on b.pass_id=p.id"
-                    + " join resource_coach c on c.id=? where b.slot=? and b.state<>'CANCEL'"
-                    + " and coalesce(p.eligible_grades,'')<>'' and find_in_set(binary"
-                    + " c.grade,p.eligible_grades)=0",
-                f.id("coach"),
-                s.id())
-            == 0,
-        "代课等级不符合已购卡权益");
+    var cards = db.rows("""
+        select distinct pass_id from booking_entry where slot=? and state<>'CANCEL' and pass_id is not null
+        """, s.id()).stream().map(row -> new Fields(row).id("pass_id")).toList();
+    if (!cards.isEmpty()) {
+      var teacher = db.one("select grade from resource_coach where id=?", f.id("coach"));
+      trade.requireSubstitute(cards, teacher.s("grade"));
+    }
     db.run(
         "update booking_slot s join resource_coach c on c.id=? set"
             + " s.coach=c.id,s.pay_rate=c.rate,s.pay_mode=c.pay_mode where s.id=?",

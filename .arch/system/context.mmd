@@ -1,0 +1,17 @@
+%% title 运行边界与两套账本
+%% note H5 打进主应用。两端小程序用同一组 HTTP 接口。主应用内八个模块同进程、同业务库。Redis 承载会话、缓存和限流，RabbitMQ 投递站内信。默认本地模拟收据也写业务库。虚线部分仅在显式开启的本地独立实验中存在。
+%% evidence frontend/src/pages/index/index.vue SportTutorApplication.java deploy/compose.yaml Delivery.java ChannelPump.java PayLab.java deploy/compose.paylab.yaml
+flowchart LR
+    Family["学员家庭"] --> Client["H5 与学员小程序"]
+    Coach["教练"] --> Teacher["H5 与教练小程序"]
+    Staff["运营与财务"] --> Web["管理端 H5"]
+    Client --> App["SportTutor 主应用"]
+    Teacher --> App
+    Web --> App
+    App --> Main[("业务 MySQL")]
+    App --> Cache[("Redis")]
+    App -->|投递事件编号| MQ["RabbitMQ"]
+    MQ -->|消费| App
+    App -.->|签名查单、提交、对账| Channel["独立模拟服务"]
+    Channel -.->|签名回调| App
+    Channel -.-> Ledger[("模拟账本 MySQL")]

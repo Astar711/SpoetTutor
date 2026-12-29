@@ -1,0 +1,22 @@
+%% title 站内信的交付确认
+%% note 发布确认与收件成功是两件事。发布者按租约更新发送状态，缺少收件记录时可重新打开事件。自动投递次数有上限。消费者锁定事件并按事件编号去重，已脱敏的正文不会重新写入收件箱。
+%% evidence Store.java Work.java Delivery.java OperationsClosureStep.java DeliveryRetention.java
+sequenceDiagram
+    participant T as 业务事务
+    participant D as 主库
+    participant S as 发布任务
+    participant Q as RabbitMQ
+    participant C as 消费者
+    T->>D: 业务变化与发件箱一起提交
+    S->>D: 短事务领取一批事件
+    S->>Q: 释放连接后投递事件编号
+    Q-->>S: 确认或退回
+    S->>D: 以租约为条件更新投递结果
+    Q->>C: 可能重复交付
+    C->>D: 同事务记录送达并写入收件箱
+    alt 提交成功
+        C-->>Q: 确认消费
+    else 消费事务失败
+        C-->>Q: 拒绝本次交付
+    end
+    S->>D: 检查超期已发送但未送达且缺收件的事件

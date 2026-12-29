@@ -16,6 +16,9 @@ class OrderArchitectureTest {
     noClasses().that().resideInAPackage("..trade.internal.order.domain..")
         .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "java.sql..",
             "..booking..", "..member..").check(code);
+    noClasses().that().haveFullyQualifiedName("com.sporttutor.Dashboard")
+        .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "java.sql..")
+        .orShould().dependOnClassesThat().haveFullyQualifiedName("com.sporttutor.core.Store").check(code);
     noClasses().that().resideInAPackage("com.sporttutor.order..")
         .should().dependOnClassesThat().haveFullyQualifiedName("com.sporttutor.core.Store").check(code);
     noClasses().that().resideInAPackage("..trade..")

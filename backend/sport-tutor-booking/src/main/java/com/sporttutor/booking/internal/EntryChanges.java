@@ -2,8 +2,11 @@ package com.sporttutor.booking.internal;
 
 import static com.sporttutor.core.Fault.*;
 
+import com.sporttutor.booking.api.BookingTradePolicy;
+import com.sporttutor.booking.api.BookingTradePolicy.PassUse;
 import com.sporttutor.core.*;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Objects;
 import java.util.TreeSet;
 import org.springframework.stereotype.Service;
@@ -16,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class EntryChanges {
   private final Store db;
   private final SeatInventory inventory;
+  private final BookingTradePolicy trade;
 
-  public EntryChanges(Store db, SeatInventory inventory) {
+  public EntryChanges(Store db, SeatInventory inventory, BookingTradePolicy trade) {
+    this.trade = trade;
     this.db = db;
     this.inventory = inventory;
   }
@@ -28,9 +33,8 @@ public class EntryChanges {
     var source = db.one("select child,slot,order_id from booking_entry where id=?", f.id());
     db.child(a, source.id("child"));
     check(f.ref("source") == null || f.id("source") == source.id("slot"), "原课次已变更，请刷新");
-    var order = db.one("select state,cancel_hours from trade_order where id=? for update",
-        source.id("order_id"));
-    check(order.s("state").equals("PAID"), "退款中或支付状态已变更");
+    long orderId = source.id("order_id");
+    var order = trade.lockPaid(List.of(orderId)).get(orderId);
     var ids = new TreeSet<Long>();
     ids.add(source.id("slot"));
     if (op.equals("move") || op.equals("makeup")) ids.add(f.id("slot"));
@@ -39,12 +43,15 @@ public class EntryChanges {
         "select b.*,s.starts,s.product,s.coach,s.venue from booking_entry b"
             + " join booking_slot s on b.slot=s.id where b.id=? for update", f.id());
     check(e.id("slot") == source.id("slot") && e.id("child") == source.id("child")
-        && e.id("order_id") == source.id("order_id"), "预约已变化，请刷新");
+        && e.id("order_id") == orderId && order.child() == e.id("child")
+        && order.product() == e.id("product"), "预约已变化，请刷新");
+    if (f.get("expectedStarts") != null)
+      check(e.time("starts").equals(f.time("expectedStarts")), "原课次时间已调整，请刷新后重新选择");
     boolean makeup = op.equals("makeup");
     if (!makeup)
       check(
           e.s("state").equals("BOOKED")
-              && e.time("starts").minusHours(order.i("cancel_hours")).isAfter(LocalDateTime.now()),
+              && e.time("starts").minusHours(order.cancelHours()).isAfter(LocalDateTime.now()),
           "超出退改期限");
     var p = db.one("select * from course_product where id=?", e.id("product"));
     if (op.equals("leave")) {
@@ -85,11 +92,7 @@ public class EntryChanges {
             && Objects.equals(e.ref("venue"), s.ref("venue")),
         "改期需同教练同场地私教课");
     if (e.ref("pass_id") != null)
-      check(
-          db.one("select expires from trade_pass where id=?", e.id("pass_id"))
-              .time("expires")
-              .isAfter(s.time("starts")),
-          "已超有效期");
+      trade.requireCoverage(List.of(new PassUse(e.id("pass_id"), e.id("child"))), s.time("starts"));
     inventory.room(target, e.id("child"), e.id());
     db.run("update booking_entry set slot=? where id=?", target, e.id());
     inventory.promote(e.id("slot"));

@@ -15,7 +15,10 @@ public class FamilyMediaAdapter implements FamilyMedia {
   }
 
   public void clearPhotos(long child) {
-    db.run("update teaching_record set photo=null where child=? and photo is not null", child);
+    db.run("""
+        update teaching_record set photo=null,photo_revision=photo_revision+1
+        where child=? and photo is not null
+        """, child);
   }
 
   public long lastRecord(long child) {

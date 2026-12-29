@@ -5,6 +5,7 @@ import static com.sporttutor.teaching.internal.TeachingAccess.*;
 
 import com.sporttutor.core.*;
 import com.sporttutor.teaching.api.TeachingQueries;
+import com.sporttutor.teaching.api.TeachingMedia;
 import java.util.*;
 import java.util.function.Function;
 import org.springframework.stereotype.Service;
@@ -14,11 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class TeachingReadService implements TeachingQueries {
   private final Store db;
-  private final TeachingAccess access;
+  private final TeachingMedia media;
 
-  public TeachingReadService(Store db, TeachingAccess access) {
+  public TeachingReadService(Store db, TeachingMedia media) {
     this.db = db;
-    this.access = access;
+    this.media = media;
   }
 
   private static void authorize(Actor actor) {
@@ -165,28 +166,13 @@ public class TeachingReadService implements TeachingQueries {
   }
 
   @Override
-  @Transactional
   public long photoOwner(Actor actor, long id) {
-    actor.demand("photoWrite");
-    var row = db.one("select child,author from teaching_record where id=?", id);
-    allow(actor.uid() == row.id("author"));
-    access.writer(actor, row.id("child"));
-    return row.id("child");
+    return media.prepare(actor, id).family().child();
   }
 
   @Override
   public byte[] photo(Actor actor, long id) {
-    actor.demand("photoRead");
-    String from = " from teaching_record t join member_child c on c.id=t.child "
-        + guardians(actor) + " where t.id=? and t.photo is not null";
-    var row = db.one("select c.parent,case when " + visible(actor, "t", true)
-        + " then 1 else 0 end permitted" + from, id);
-    allow(row.yes("permitted"));
-    if (!actor.is("STUDENT") || row.id("parent") == actor.uid()) {
-      check(db.one("select lifecycle from member_account where id=?", row.id("parent"))
-          .s("lifecycle").equals("ACTIVE"), "家庭账号状态已变化");
-    }
-    return db.photo(id);
+    return media.read(actor, id);
   }
 
   private static String nullable(Fields row, String field) {

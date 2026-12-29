@@ -14,12 +14,32 @@ class WriteOwnershipTest {
       "(?i)\\b(?:update|insert\\s+into|delete\\s+from|replace\\s+into)\\s+" +
       "\u0060?(booking_entry|booking_request|booking_watch|member_role|trade_pass|finance_bill)\\b");
 
-  @Test
-  void writesBelongToTheOwningModule() throws IOException {
+  private static Path backendRoot() {
     Path root = Path.of("").toAbsolutePath();
     while (root != null && !Files.isDirectory(root.resolve("sport-tutor-booking"))) root = root.getParent();
     if (root == null && Files.isDirectory(Path.of("backend/sport-tutor-booking"))) root = Path.of("backend");
     assertNotNull(root, "Run against the multi-module source tree");
+    return root;
+  }
+
+  @Test
+  void bookingCommandSqlDoesNotBypassTradePolicy() throws IOException {
+    Path dir = backendRoot().resolve("sport-tutor-booking/src/main/java");
+    var terms = Pattern.compile("(?i)\\btrade_(order|pass)\\b");
+    var exceptions = new TreeSet<String>();
+    try (var files = Files.walk(dir)) {
+      for (var file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+        if (terms.matcher(Files.readString(file)).find()) exceptions.add(file.getFileName().toString());
+      }
+    }
+    // The paged alternatives read model retains the projection join, never a locking read.
+    exceptions.remove("Timetable.java");
+    assertTrue(exceptions.isEmpty(), exceptions.toString());
+  }
+
+  @Test
+  void writesBelongToTheOwningModule() throws IOException {
+    Path root = backendRoot();
     var violations = new ArrayList<String>();
     int found = 0;
     try (var modules = Files.newDirectoryStream(root, "sport-tutor-*")) {

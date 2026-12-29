@@ -1,0 +1,15 @@
+%% title 支付渠道展示与收款限制
+%% note 订单状态、旧凭证展示和当前渠道限制各有用途。两个入口都在 SQL 中读取同一组事实，只有待付单向前查找未解决凭证。旧客户端继续使用 channel_state。新客户端以 paymentBlocked 为准，缺少新字段时兼容旧版本。实际写入还要检查身份、订单状态等条件。
+%% evidence Dashboard.java OrderQueries.java OrderQueryService.java PaymentChannel.java ChannelTasks.java PaymentService.java frontend/src/catalog.js PaymentChannelTest.java frontend/tests/api.mjs deploy/payment/verify.mjs
+flowchart TD
+    Dash["工作台订单，最多 300 条"] -->|授权后保留扁平字段| Read["交易模块查询"]
+    Page["订单分页和详情"] -->|授权后返回订单摘要| Read
+    Read --> Facts["PAY 任务、最新凭证、待付单未解决凭证"]
+    Facts --> Legacy["channel_state 保留原映射与空值"]
+    Facts --> Effective["channelState 与渠道阻断原因"]
+    Legacy -.->|旧服务端回退| Buttons["前端显示提示与操作入口"]
+    Effective -->|paymentBlocked 和 channelMessage| Buttons
+    Buttons -->|提交付款、线下录入或模拟尝试| Lock["写事务先锁订单"]
+    Lock --> Guard{"存在 PAY 任务或未解决凭证？"}
+    Guard -->|有| Hold["拒绝重复尝试"]
+    Guard -->|无| Continue["仍需满足该命令的业务条件"]

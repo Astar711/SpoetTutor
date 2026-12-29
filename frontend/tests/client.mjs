@@ -95,6 +95,24 @@ import {
   initialFilters,
   watchAction,
 } from "../src/booking.js";
+test("V40 P3 | move and makeup include the original start only when available", () => {
+  for (const op of ["move", "makeup"]) {
+    const row = {
+      id: "3",
+      slot: "8",
+      source: "7",
+      expectedStarts: "2088-01-03T10:00",
+    };
+    assert.deepEqual(bookingCommand(op, row), [
+      "booking/entries/3/" + op,
+      { slot: "8", source: "7", expectedStarts: row.expectedStarts },
+    ]);
+    assert.deepEqual(bookingCommand(op, { id: "3", slot: "8" })[1], {
+      slot: "8",
+    });
+  }
+});
+
 test("V18 | routes bind path IDs, preserve source and discard unrelated dialog fields", () => {
   assert.deepEqual(
     bookingCommand("move", {
@@ -347,4 +365,53 @@ test("V39 separate channel hides alternate capture during settlement", () => {
   delete row.channel_state;
   model.remoteChannel = false;
   assert.ok(buttons().includes("simulate"));
+});
+
+test("V40 P1 | server block survives a later failed attempt, legacy fallback is neutral", () => {
+  const row = {
+    id: "15",
+    state: "PENDING",
+    total: 1300,
+    channel_state: "FAIL",
+    channelState: "EXCEPTION",
+    paymentBlocked: true,
+    blockReason: "PAYMENT_REVIEW",
+    channelMessage: "支付结果待核查",
+  };
+  const model = { me: { role: "STUDENT" }, simulation: true, orders: [row] };
+  const card = () => cards(model, "订单")[0];
+  const buttons = () => card().buttons.map((x) => x.op);
+  assert.deepEqual(buttons(), ["cancel"]);
+  assert.match(card().body, /支付结果待核查/);
+  assert.doesNotMatch(card().body, /支付失败|金额差异/);
+  model.me.role = "ADMIN";
+  assert.ok(!buttons().includes("offline"));
+  model.me.role = "STUDENT";
+  model.orders = [
+    { ...row, channelState: "FUTURE", channelMessage: "等待核实" },
+  ];
+  assert.deepEqual(buttons(), ["cancel"]);
+  assert.match(card().body, /等待核实/);
+  model.orders = [
+    { id: "15", state: "PENDING", total: 1300, channel_state: "EXCEPTION" },
+  ];
+  assert.doesNotMatch(card().body, /金额差异/);
+  assert.deepEqual(buttons(), ["cancel"]);
+  model.orders[0].channel_state = "FAIL";
+  assert.ok(buttons().includes("pay") && buttons().includes("simulate"));
+});
+
+import { uploadMessage } from "../src/teaching.js";
+test("V40 P2 | photo upload distinguishes revoked consent, conflict and file errors", () => {
+  assert.equal(
+    uploadMessage(409, '{"message":"家庭已停用影像功能"}'),
+    "家庭已停用影像功能",
+  );
+  assert.equal(uploadMessage(409, { message: "照片已变化" }), "照片已变化");
+  assert.match(uploadMessage(413, "<html>"), /2 MB/);
+  assert.match(uploadMessage(400, "not JSON"), /JPG/);
+  assert.match(uploadMessage(403), /无权/);
+  assert.match(uploadMessage(429), /频繁/);
+  assert.match(uploadMessage(503), /稍后/);
+  assert.doesNotMatch(uploadMessage(500, { message: "private" }), /private/);
 });

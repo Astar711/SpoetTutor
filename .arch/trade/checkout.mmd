@@ -1,0 +1,20 @@
+%% title 从试算到履约
+%% note 两类下单入口共享命令事务。重复请求要匹配操作者、幂等键与请求内容。读试算不预订资源，写入时重新检查。占位、冻结和创建订单受同一事务保护。失败整体回滚。零元订单在创建事务内确认，有应付金额时另由收款流程确认。
+%% evidence Commands.java OrderCommandController.java CommandExecutor.java CheckoutService.java PaymentService.java SeatInventory.java OrderLifecycle.java AttendanceService.java
+flowchart TD
+    Quote["只读试算"] --> Submit["提交确认金额"]
+    Submit --> Check{"已处理的相同命令？"}
+    Check -->|是| Replay["复用既有结果"]
+    Check -->|否| Verify["核对家庭、产品、容量与成交价"]
+    Verify --> Order["创建订单，记录成交条件"]
+    Order -->|购买课时包| Pay["等待收款或零元确认"]
+    Order -->|预约课程| Hold["占位，使用卡时冻结一次"]
+    Hold --> Pay
+    Pay -->|关闭| Release["撤销占位，解冻并检查候补"]
+    Pay -->|购卡成功| Issue["发卡并记流水"]
+    Pay -->|私教或固定班成功| Book["确认预约"]
+    Pay -->|拼课支付成功| Group["等待或立即成团"]
+    Group -->|人数满足| Book
+    Group -->|到期未成团| Refund["解散并处理退款"]
+    Book --> Done["签到完课或缺勤，持卡时核销"]
+    Done -->|完课| Earn["登记课酬及适用提成"]

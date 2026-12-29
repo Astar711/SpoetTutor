@@ -6,7 +6,7 @@
 
 单仓库、Maven 多模块、模块化单体。M0 使用 JDK 21、Maven Wrapper 3.3.4 固定 Maven 3.9.16、Spring Boot 4.1.4、Spring MVC、MyBatis-Plus Boot 4 Starter 3.5.19、MySQL 8.4.13 和 Flyway。Boot 父 POM 统一管理兼容依赖，Wrapper 校验发行包 SHA-256。Spring Security 7 和 Redis 在 M1 引入，RabbitMQ 按场景引入，Spring Modulith 后续评估。
 
-本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching、finance 共八个业务子模块。另有 payment-wire 协议库和 payment-simulator 模拟服务，后者独立打包、独立数据库。课程与运营部分功能在 app 内。环境复测见 [README](./README.md)。
+本地用 [Compose](./deploy/compose.yaml) 管理 MySQL、Redis、RabbitMQ 和数据卷，仅映射回环地址。应用和迁移使用不同账号，凭据文件不入库。Maven 工程入口为 [backend/pom.xml](./backend/pom.xml)，当前组装 app、common、member、resource、booking、trade、teaching、finance 共八个业务子模块。另有 payment-wire 协议库和 payment-simulator 模拟服务，后者独立打包、独立数据库。课程与运营部分功能在 app 内。V40 归档的主库和独立模拟库分别使用 33 个迁移和 1 个迁移。停写升级、恢复约束和本地复测见 [V40 升级与复验](./docs/operations/V40升级与复验.md)。
 
 **本轮落地范围**　以下按长期目标维护。当前统一使用 frontend/src 的 Vue 和 uni-app 实现三端。后台用严格同站 Cookie 与 Redis 不透明会话，移动端用 Bearer，Spring Security 负责鉴权。业务写入以 READ COMMITTED 为主，MySQL 默认 RR。校区使用 Mapper，交易用 JdbcTemplate。课酬随完课同一事务写入，RabbitMQ 仅异步投递站内信。实际接口、测试、方案差异和待验证能力见 [交付与验证](./docs/project/交付与验证.md)。
 
@@ -32,8 +32,16 @@
 
 ## 2. 依赖与分层
 
-- 模块只公开 `api` 下的门面、传输对象和事件契约。实现放入 `internal`，先按业务分包。跨模块由 Spring 注入公开接口，禁止引用对方内部类型、Mapper 或直接读写对方的表。
-- 依赖保持单向。app 可依赖业务模块，booking 可引用 resource、course 的公开能力，基础模块不反向依赖业务。跨模块流程上移至 app，业务判断留在所属模块。
+### V40 ADD 架构治理
+
+[现状图谱](./docs/architecture/ADD架构图谱.md)从 [.arch](./.arch/README.md) 单向生成。业务图说明职责、概念和主线，机制图只覆盖复杂状态、并发及跨边界协议。源图关联真实实现与用例，演进历史交给 Git。设计先明确受影响的边界和异常结果，重大变化先讨论。实现后双向核查图与代码，未采纳方案不得写成现状。
+
+内部直接编译依赖按模块对显式声明。CI 在 clean verify 后比对 POM、生产字节码和模块图，校验订单领域守卫的全部有序状态对、证据路径和阅读页。ArchUnit 检查内部包和公共层依赖。静态校验不涵盖动态注入、SQL、权限和运行时锁顺序。例外与决策见[复杂度审查](./docs/architecture/V40架构与复杂度审查.md)。
+
+### 依赖目标与存量边界
+
+- 模块只公开 `api` 下的门面、传输对象和事件契约。实现放入 `internal`，先按业务分包。跨模块由 Spring 注入公开接口，禁止引用对方内部类型、Mapper 或直接读写对方的表。新增例外需先讨论数据主责、权限与事务依据。现有共享库的联查、锁定读取、换钥和审计等路径见[数据访问图](./docs/architecture/ADD架构图谱.md#storage)。
+- 编译依赖保持单向。app 组装业务模块，当前 booking 只直接依赖 common，课程实现在 trade，基础模块不反向依赖业务。跨模块流程上移至 app，业务判断留在所属模块。
 - **简单用例**采用三层。例如 `resource/internal/venue` 下设 controller、service、mapper，按需配置 request、response、entity、converter。Controller 处理协议，Service 管理用例，Mapper 访问数据。
 - **复杂用例**采用轻量级 DDD。例如 `trade/internal/refund` 下按 interfaces（HTTP）、application（命令、查询、事务）、domain（模型、策略、仓储接口、事件）、infrastructure（仓储实现、PO、Mapper）分层。只读列表可由查询服务直接返回授权后的投影。
 - 模块内应用服务负责本模块用例，app 编排跨模块用例。领域规则不依赖 HTTP 和 MyBatis。简单操作不强制创建聚合、仓储或 Service 接口。
@@ -43,6 +51,32 @@
 - V17 阶段维持七模块单体和一个 MySQL 数据源，V21 新增财务模块。HTTP 适配在 app/order。交易模块 api 暴露 OrderQueries、Checkout、TradeFacade 和 OrderLedger，内部按 order、payment、refund 拆分。订单定价与状态迁移独立测试。预约库存经 BookingInventory 协作，姓名按授权通过 StudentDirectory 批量读取。现存跨表 SQL、通用 Fields 和兼容命令仍需逐模块收口。
 - 新列表使用授权投影和 ID 游标。新首页显式关闭订单退款聚合，旧入口继续兼容。提交按 [V17 订单契约](./docs/project/V17订单接口.md)进行。试算只读，写事务经独立 CommandExecutor 统一处理授权、幂等、审计与结果。付款、关单和退款锁定订单后校验来源状态。前端金额仅作为用户确认额。
 - [ArchUnit 规则](./backend/sport-tutor-app/src/test/java/com/sporttutor/order/OrderArchitectureTest.java)进入 Maven 验证，约束交易内部依赖、领域层和 HTTP 入口。不能据此推断所有模块表访问已隔离。后续按业务模块推进，学习资料保留更细的技术阶段。
+
+### V40 P1 订单渠道投影与收款约束
+
+[渠道图](./docs/architecture/ADD架构图谱.md#channel)覆盖旧工作台、分页和详情。Dashboard 只决定是否加载交易快照，交易模块校验角色、tradeRead、家庭归属与敏感字段。工作台保留订单 300 条、退款 200 条、原学员联表与扁平字段。列表保留 ID 游标、筛选和按授权批量取名。禁止为每行单独调用 JDBC。
+
+[PaymentChannel](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/payment/PaymentChannel.java)统一读取 PAY 任务、最近模拟凭证及待付单未解决凭证。保留 channel_state 的来源优先级和历史空值，新增 channelState、paymentBlocked、blockReason、channelMessage，详见[订单契约](./docs/project/V17订单接口.md#channel-read)。渠道阻断仅说明待付单当前是否需等待或核查。订单本身的 REVIEW 表示线下复核，渠道任务 REVIEW 表示支付结果待核查。
+
+付款、线下录入与模拟尝试均须在订单锁内检查 PAY 任务及所有未解决模拟凭证。写入只接受服务端重新核定的结果。无渠道阻断也须检查角色、订单状态、有效期和相应业务条件。前端兼容只有旧字段的响应，无权放宽写入条件。
+
+### V40 P2 教学影像写入与撤销
+
+**P2.1 职责与接口**　保留模块化单体、[原有读写与删除接口](./docs/project/V20教学履约与成长档案接口.md#photo)、家庭授权命令和成功响应。应用负责入口、限流、图片处理、数据密钥与审计。教学通过 [TeachingMedia](./backend/sport-tutor-teaching/src/main/java/com/sporttutor/teaching/api/TeachingMedia.java) 管理业务读写、记录与授课范围，会员负责家庭关系、角色和影像授权复核。家庭停用在原事务中回调教学清理，清除受邀家庭的影像权限。保留应用启动换钥的条件更新例外，只允许重写版本仍旧、照片非空的记录。
+
+**P2.2 在途请求**　服务端在收到文件后、解码前，短只读事务捕获记录、作者、学员、家庭、账号、角色、策略和版本。以这次预检为界。主家庭删除单张后，此前通过预检的请求不能恢复该照片。停用再开启也必须重新发起上传，包含原本没有照片的记录。已经提交的上传由后续删除或停用清掉。相同照片版本的并发写最多一次成功。冲突返回 409，客户端不自动重传。预检前仍在传输的文件不在此保证内。
+
+图片解码、PNG 重编码与绑定记录编号的加密均在事务外执行。写入用 READ COMMITTED 短事务，先共享锁核对当前密钥，再复查家庭状态、作者账号、策略与角色有效期，锁学员检查归属、影像开关与学员版本。教练须锁定符合授课范围的预约与课次。按记录、学员、作者及照片版本条件更新，必须恰好一行。附图与成功审计一起提交或一起回滚。拒绝过期的密钥写入，授课范围和角色失效禁止写入。
+
+[主库 V40](./backend/sport-tutor-app/src/main/resources/db/migration/V40__teaching_photo_revision.sql) 仅新增 teaching_record.photo_revision，历史值为 0，附图、替换及清除非空照片各递增一次。member_child.revision 随授权和档案变更递增，普通资料更正也可能要求重传。protected_photo 仅标记密钥版本。禁止在迁移期间混跑旧写入者。见[机制图](./docs/architecture/ADD架构图谱.md#photo)及[故障实验](./docs/verification/V40教学影像治理.md)。
+
+### V40 P3 预约与交易的锁边界
+
+**P3.1**　[BookingTradePolicy](./backend/sport-tutor-booking/src/main/java/com/sporttutor/booking/api/BookingTradePolicy.java)由预约定义，[交易适配器](./backend/sport-tutor-trade/src/main/java/com/sporttutor/trade/internal/booking/BookingTradePolicyAdapter.java)在命令原事务中按主键锁定并复核 PAID 订单，返回学员、产品、购买人及成交时的退改小时数。个人与整节调整核对订单和预约关联。卡有效期严格晚于新开课时间，改期沿用已冻结次数。延期写入与改期共用学员锁。代课检查指定教练限制及发卡时的等级范围。候选查询保留只读联查，不保留名额。无新模块、表或运行依赖。
+
+**P3.2**　整节调课先校验校区并读当前参与名单，锁学员、已有关联订单、共享读产品，再锁课次。多行用主键升序访问。课次加锁后在 READ COMMITTED 下复读名单，按已确定的预约主键加锁并复核编号、学员、订单、卡和状态。范围变化返回 409，管理员刷新并重新确认，禁止持有后续锁时补锁新增学员或订单。检查卡、教练、场地及学员时段冲突，通过后更新课次、候补时限和通知。命令结果、审计和业务变更共用本地事务。
+
+个人改期及补课可携带原课次 source 和原开课时间 expectedStarts。提供的值须与锁定后的记录一致，冲突返回 409。旧客户端省略字段时仍做事务内关联与资格复核。业务冲突、数据库死锁及锁超时均不在事务内自动重试。见[改期机制图](./docs/architecture/ADD架构图谱.md#reschedule)、[接口约定](./docs/project/V18预约与课表接口.md#change)和[对照实验](./docs/verification/V40预约锁治理.md)。
 
 ### V18 预约与课表的实际边界
 
@@ -150,11 +184,11 @@ GitHub Actions 以提交摘要固定版本。分支推送、拉取请求和手�
 
 ### V39 独立模拟渠道与最终一致性
 
-仅在 local 且显式启用 sport.remote.enabled 时允许独立模拟渠道，prod 启动检查拒绝此开关。主库 V39、模拟库 V1 独立迁移。只绑定回环，模拟密钥独立随机生成。PAY、REF、REV 对应扣款、正常退款与逾期冲回。渠道按分记账，签名覆盖路径、时刻、随机号和规范正文，响应绑定请求。业务流水号跨重试稳定，每次传输使用新随机号。
+仅在 local 且显式启用 sport.remote.enabled 时允许独立模拟渠道，prod 启动检查拒绝此开关。独立支付在主库 V39 引入。当前主库 V40、模拟库 V1 独立迁移。只绑定回环，模拟密钥独立随机生成。PAY、REF、REV 对应扣款、正常退款与逾期冲回。渠道按分记账，签名覆盖路径、时刻、随机号和规范正文，响应绑定请求。业务流水号跨重试稳定，每次传输使用新随机号。
 
 订单事务仅写意图，工作线程在短事务中领取，释放连接后先查再发。渠道回执与主动查单共用同一落账入口。按订单、任务顺序加锁，核对编号、归属与金额，入账、发卡或退款和任务终态原子提交。迟到扣款产生独立冲回任务。异常或耗尽进入人工复核，根管理员只能带原因重查，持久化 query_only 限制，查无记录或异常仍回到复核，禁止重查触发渠道提交或直接改账。半开探测未领取到任务时只归还探测资格。独立模拟账单按双方完整集合比对，单侧超过一千行拒绝，留待分批核算。生产商户协议与证书不在模拟范围。
 
-**归档与复验**　主库 V39 和模拟库 V1 分开管理，迁移路径见 [V39 升级与复验](./docs/operations/V39升级与复验.md)。持续集成在常规回归后执行双业务实例支付验收。主应用和模拟服务分别打包，容器只装主应用。保留实验驱动指纹、匿名耗时样本和汇总，原始 JFR、转储、运行配置及密钥仅限本机。
+**归档与复验**　V39 归档中的主库 V39 和模拟库 V1 分开管理，迁移路径见 [V39 升级与复验](./docs/operations/V39升级与复验.md)。持续集成在常规回归后执行双业务实例支付验收。主应用和模拟服务分别打包，容器只装主应用。保留实验驱动指纹、匿名耗时样本和汇总，原始 JFR、转储、运行配置及密钥仅限本机。
 
 ## 3. 编码与交付
 

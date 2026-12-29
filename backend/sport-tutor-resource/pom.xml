@@ -12,6 +12,11 @@
     <dependencies>
         <dependency>
             <groupId>com.sporttutor</groupId>
+            <artifactId>sport-tutor-common</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sporttutor</groupId>
             <artifactId>sport-tutor-member</artifactId>
             <version>${project.version}</version>
         </dependency>

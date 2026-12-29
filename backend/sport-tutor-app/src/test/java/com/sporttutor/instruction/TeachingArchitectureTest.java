@@ -11,6 +11,10 @@ class TeachingArchitectureTest {
   void onlyTeachingApiIsPublicAndDomainStaysPure() {
     var code = new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests())
         .importPackages("com.sporttutor");
+    noClasses().that().resideInAPackage("..teaching..")
+        .should().dependOnClassesThat().resideInAPackage("com.sporttutor.ops..").check(code);
+    noClasses().that().haveFullyQualifiedName("com.sporttutor.ops.MediaController")
+        .should().dependOnClassesThat().haveFullyQualifiedName("com.sporttutor.core.Store").check(code);
     noClasses().that().resideOutsideOfPackage("..teaching..").should()
         .dependOnClassesThat().resideInAnyPackage("com.sporttutor.teaching", "..teaching.internal..")
         .check(code);

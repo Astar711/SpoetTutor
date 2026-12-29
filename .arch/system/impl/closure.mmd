@@ -1,0 +1,17 @@
+%% title 家庭注销与各模块清理责任
+%% note 提交时验证身份和阻塞项，最终批准时重新检查。有效权益、退款或未完的独立渠道任务会阻止注销。清理步骤由统一契约按所有者顺序执行，任一步失败要回滚。保留必要交易和审计记录。家庭注销与日常撤回影像授权是不同入口。
+%% evidence Closure.java FamilyClosureStep.java TeachingClosureStep.java BookingClosureStep.java TradeClosureStep.java OperationsClosureStep.java MemberClosureStep.java
+flowchart TD
+    Begin["本人申请并复核身份"] --> Guard{"仍有阻塞项？"}
+    Guard -->|有| Stop["拒绝申请"]
+    Guard -->|无| Wait["冷静期，账号限制写入"]
+    Wait -->|本人撤回或主管理员驳回| Active["恢复正常"]
+    Wait -->|期满并明确批准| Lock["锁申请、账号、学员"]
+    Lock --> Again{"再次通过检查？"}
+    Again -->|否| Block["回滚，保留待处理状态"]
+    Again -->|是| Teach["教学清理"]
+    Teach --> Book["预约清理"]
+    Book --> Trade["交易脱敏"]
+    Trade --> Ops["运营数据清理"]
+    Ops --> Member["会员信息匿名化"]
+    Member --> Closed["申请关闭"]

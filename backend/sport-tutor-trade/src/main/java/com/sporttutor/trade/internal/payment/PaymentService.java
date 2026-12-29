@@ -47,13 +47,6 @@ public class PaymentService {
     }
     if (op.equals("pay") || op.equals("offline")) {
       tasks.requireAvailable(o.id());
-      check(
-          db.count(
-                  "select count(*) from trade_mock_channel where order_id=? and state in"
-                      + " ('CAPTURED','EXCEPTION')",
-                  o.id())
-              == 0,
-          "支付结果核查中，请勿重复付款");
     }
     if (op.equals("offline")) {
       check(o.time("expires").isAfter(LocalDateTime.now()), "订单已过期");

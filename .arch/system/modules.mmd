@@ -1,0 +1,39 @@
+%% title 编译期模块依赖
+%% note 箭头从使用方指向被依赖方，每条边代表至少一个已编译生产类的直接引用。主应用组装业务模块。公共模块含数据库工具。模拟服务与主应用只共享协议库，二者之间没有编译依赖。运行时回调、接口反向实现与 SQL 跨表访问另看专项图和审查。
+%% evidence backend/pom.xml backend/sport-tutor-app/pom.xml FamilyMediaAdapter.java ResourceCommands.java backend/payment-simulator/pom.xml
+flowchart TD
+    app["app · 主应用"]
+    member["member · 账号与家庭"]
+    resource["resource · 资源"]
+    booking["booking · 预约"]
+    trade["trade · 交易与权益"]
+    teaching["teaching · 履约"]
+    finance["finance · 财务"]
+    common["common · 公共能力"]
+    payment-wire["payment-wire · 协议"]
+    payment-simulator["payment-simulator · 模拟渠道"]
+    app --> teaching
+    app --> trade
+    app --> resource
+    app --> booking
+    app --> member
+    app --> finance
+    app --> common
+    app --> payment-wire
+    teaching --> trade
+    teaching --> booking
+    teaching --> finance
+    teaching --> member
+    teaching --> common
+    trade --> booking
+    trade --> member
+    trade --> finance
+    trade --> common
+    trade --> payment-wire
+    resource --> member
+    resource --> finance
+    resource --> common
+    member --> common
+    booking --> common
+    finance --> common
+    payment-simulator --> payment-wire
